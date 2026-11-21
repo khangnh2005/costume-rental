@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import axios from 'axios';
 import { useAuth } from '@/app/context/AuthContext';
+import { getClientCategories } from '@/app/lib/api';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -24,26 +24,19 @@ export default function Navbar() {
   const [openL1Mobile, setOpenL1Mobile] = useState({});
   const [openL2Mobile, setOpenL2Mobile] = useState({});
 
-  // Lấy danh mục từ Backend API
+  // Lấy danh mục từ Backend API (tận dụng cache bộ nhớ, tức thì 0ms khi chuyển trang)
   useEffect(() => {
     let isMounted = true;
-    const fetchCategories = async () => {
-      try {
-        let res;
-        try {
-          res = await axios.get('http://localhost:5000/client/categories');
-        } catch {
-          res = await axios.get('http://127.0.0.1:5000/client/categories');
+    getClientCategories()
+      .then((cats) => {
+        if (isMounted && cats) {
+          setCategories(cats);
         }
-        if (isMounted && res.data && res.data.data) {
-          setCategories(res.data.data);
-        }
-      } catch (err) {
+      })
+      .catch((err) => {
         console.error('Lỗi khi tải danh mục từ cơ sở dữ liệu:', err);
-      }
-    };
+      });
 
-    fetchCategories();
     return () => {
       isMounted = false;
     };
@@ -200,12 +193,36 @@ export default function Navbar() {
                       <div className="client-dropdown-divider"></div>
                       <div className="client-dropdown-links">
                         <Link
+                          href="/profile"
+                          className="client-dropdown-item"
+                          onClick={() => setAccountDropdownOpen(false)}
+                        >
+                          <span>👤</span> Quản lý tài khoản
+                        </Link>
+                        <Link
+                          href="/profile?tab=orders"
+                          className="client-dropdown-item"
+                          onClick={() => setAccountDropdownOpen(false)}
+                        >
+                          <span>📦</span> Đơn thuê của tôi
+                        </Link>
+                        <Link
                           href="/costumes"
                           className="client-dropdown-item"
                           onClick={() => setAccountDropdownOpen(false)}
                         >
                           <span>👗</span> Bộ sưu tập trang phục
                         </Link>
+                        {user?.role === 'admin' && (
+                          <Link
+                            href="/admin"
+                            className="client-dropdown-item"
+                            style={{ color: '#d97706', fontWeight: 600 }}
+                            onClick={() => setAccountDropdownOpen(false)}
+                          >
+                            <span>⚙️</span> Trang Quản Trị Admin
+                          </Link>
+                        )}
                         <button
                           type="button"
                           className="client-dropdown-item client-dropdown-logout-item"
@@ -246,12 +263,15 @@ export default function Navbar() {
               )}
             </div>
 
-            <Link href="/costumes" className="client-cart-box">
+            <Link
+              href={user ? "/profile?tab=orders" : "/costumes"}
+              className="client-cart-box"
+              title={user ? "Đơn thuê trang phục của bạn" : "Bộ sưu tập trang phục"}
+            >
               <div className="client-cart-icon-wrap">
                 <span className="client-cart-icon">🛍️</span>
-                <span className="client-cart-badge">0</span>
               </div>
-              <span className="client-cart-text">Giỏ hàng</span>
+              <span className="client-cart-text">{user ? 'Đơn thuê' : 'Giỏ hàng'}</span>
             </Link>
 
             {/* Nút bật tắt menu mobile */}
@@ -515,6 +535,24 @@ export default function Navbar() {
                     <span className="client-mobile-user-title">Tài khoản của:</span>
                     <strong className="client-mobile-user-name">{user.fullName}</strong>
                     <span className="client-mobile-user-email">{user.email}</span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', margin: '12px 0' }}>
+                    <Link
+                      href="/profile"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="client-mobile-action-pill"
+                      style={{ textAlign: 'center', background: '#eff6ff', color: '#1d4ed8', fontWeight: 600, padding: '8px 10px', fontSize: '13px' }}
+                    >
+                      👤 Tài khoản
+                    </Link>
+                    <Link
+                      href="/profile?tab=orders"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="client-mobile-action-pill"
+                      style={{ textAlign: 'center', background: '#fdf2f8', color: '#db2777', fontWeight: 600, padding: '8px 10px', fontSize: '13px' }}
+                    >
+                      📦 Đơn thuê
+                    </Link>
                   </div>
                   <button
                     type="button"

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    body {
+      background-color: #ffffff;
+      margin: 30px;
+      font-family: Arial, sans-serif;
+    }
+    .mermaid {
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="mermaid">
+
+erDiagram
+    DanhMuc ||--o{ DanhMuc : "co danh muc con"
+    DanhMuc ||--o{ TrangPhuc : "phan loai"
+    TrangPhuc ||--o{ HinhAnhTrangPhuc : "co anh"
+    TrangPhuc ||--o{ BienTheTrangPhuc : "co size"
+    KichCo ||--o{ BienTheTrangPhuc : "kich co"
+    NguoiDung ||--o{ DonThue : "dat don"
+    DonThue ||--|{ ChiTietDonThue : "chi tiet"
+    BienTheTrangPhuc ||--o{ ChiTietDonThue : "duoc thue"
+    DonThue ||--o{ ThanhToan : "giao dich"
+    TrangPhuc ||--o{ DanhGia : "nhan danh gia"
+    NguoiDung ||--o{ DanhGia : "viet danh gia"
+
+    NguoiDung {
+        int MaNguoiDung PK
+        string HoTen
+        string Email
+        string SoDienThoai
+        string MatKhauHash
+        string DiaChi
+        string VaiTro
+        string TrangThai
+        datetime NgayTao
+    }
+    DanhMuc {
+        int MaDanhMuc PK
+        string TenDanhMuc
+        string Slug
+        int MaDanhMucCha FK
+        string MoTa
+    }
+    TrangPhuc {
+        int MaTrangPhuc PK
+        int MaDanhMuc FK
+        string TenTrangPhuc
+        string Slug
+        string MoTa
+        string MauSac
+        decimal GiaThueNgay
+        decimal TienCocMacDinh
+        string TrangThai
+        datetime NgayTao
+    }
+    KichCo {
+        int MaKichCo PK
+        string TenKichCo
+        string MoTaThongSo
+    }
+    BienTheTrangPhuc {
+        int MaBienThe PK
+        int MaTrangPhuc FK
+        int MaKichCo FK
+        int SoLuongTon
+        int SoLuongDangThue
+    }
+    HinhAnhTrangPhuc {
+        int MaHinhAnh PK
+        int MaTrangPhuc FK
+        string UrlHinhAnh
+        boolean LaAnhChinh
+    }
+    DonThue {
+        int MaDonThue PK
+        int MaNguoiDung FK
+        datetime NgayDat
+        datetime NgayBatDauThue
+        datetime NgayKetThucThue
+        datetime NgayTraThucTe
+        decimal TongTienThue
+        decimal TongTienCoc
+        decimal TienPhatSinh
+        decimal TienHoanCoc
+        string TrangThaiDon
+        string DiaChiNhan
+        string SoDienThoaiNhan
+        string GhiChu
+    }
+    ChiTietDonThue {
+        int MaChiTiet PK
+        int MaDonThue FK
+        int MaBienThe FK
+        int SoLuong
+        decimal DonGiaThue
+        decimal TienCocDonVi
+        decimal ThanhTien
+    }
+    ThanhToan {
+        int MaThanhToan PK
+        int MaDonThue FK
+        string LoaiGiaoDich
+        decimal SoTien
+        string PhuongThuc
+        string TrangThai
+        string MaGiaoDichNgoai
+        datetime NgayThanhToan
+    }
+    DanhGia {
+        int MaDanhGia PK
+        int MaTrangPhuc FK
+        int MaNguoiDung FK
+        int MaDonThue FK
+        int SoSao
+        string NhanXet
+        datetime NgayDanhGia
+    }
+
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        background: '#ffffff',
+        primaryColor: '#f1f5f9',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#0f172a',
+        lineColor: '#1e293b',
+        secondaryColor: '#ffffff',
+        tertiaryColor: '#f8fafc',
+        fontFamily: 'Arial',
+        fontSize: '13px'
+      }
+    });
+  </script>
+</body>
+</html>

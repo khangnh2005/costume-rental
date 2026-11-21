@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 
 export default function CostumeCard({ costume, onQuickView }) {
   if (!costume) return null;
@@ -20,6 +21,7 @@ export default function CostumeCard({ costume, onQuickView }) {
 
   const costumeDetailHref = `/costumes/${slug || _id}`;
   const displayImage = images && images.length > 0 ? images[0] : null;
+  const optimizedImage = displayImage ? getOptimizedImageUrl(displayImage, { width: 500 }) : null;
   const isInStock = status === 'active' && quantity > 0;
 
   const formatPrice = (val) => {
@@ -62,8 +64,8 @@ export default function CostumeCard({ costume, onQuickView }) {
 
         {/* Costume Image Link */}
         <Link href={costumeDetailHref} className="card-image-link" tabIndex={-1}>
-          {displayImage ? (
-            <img src={displayImage} alt={title} loading="lazy" />
+          {optimizedImage ? (
+            <img src={optimizedImage} alt={title} loading="lazy" decoding="async" />
           ) : (
             <div className="card-no-image">
               <span>📷 Chưa có hình ảnh</span>

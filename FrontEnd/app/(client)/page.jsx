@@ -1,6 +1,5 @@
 'use client';
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import '@/app/css/client/home.css';
 
 import HeroBanner from './components/HeroBanner';
@@ -9,6 +8,7 @@ import FeaturedCostumes from './components/FeaturedCostumes';
 import RentalSteps from './components/RentalSteps';
 import ServiceHighlights from './components/ServiceHighlights';
 import CostumeDetailModal from './components/CostumeDetailModal';
+import { getClientCostumes, getClientCategories } from '@/app/lib/api';
 
 export default function ClientHomePage() {
   const [costumes, setCostumes] = useState([]);
@@ -17,37 +17,32 @@ export default function ClientHomePage() {
   const [quickViewCostume, setQuickViewCostume] = useState(null);
 
   useEffect(() => {
+    let isMounted = true;
     const fetchData = async () => {
       try {
-        // Lấy danh sách trang phục
-        let costumesRes;
-        try {
-          costumesRes = await axios.get('http://127.0.0.1:5000/client/costumes');
-        } catch {
-          costumesRes = await axios.get('http://localhost:5000/admin/costumes');
-        }
-        if (costumesRes.data && costumesRes.data.data) {
-          setCostumes(costumesRes.data.data);
-        }
+        // Tải đồng thời Trang phục & Danh mục (tận dụng cache bộ nhớ cho danh mục)
+        const [costumesData, categoriesData] = await Promise.all([
+          getClientCostumes(),
+          getClientCategories(),
+        ]);
 
-        // Lấy danh sách danh mục
-        let catRes;
-        try {
-          catRes = await axios.get('http://127.0.0.1:5000/client/categories');
-        } catch {
-          catRes = await axios.get('http://localhost:5000/admin/categories');
-        }
-        if (catRes.data && catRes.data.data) {
-          setCategories(catRes.data.data);
+        if (isMounted) {
+          setCostumes(costumesData || []);
+          setCategories(categoriesData || []);
         }
       } catch (err) {
         console.error('Lỗi nạp dữ liệu trang chủ:', err);
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchData();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (

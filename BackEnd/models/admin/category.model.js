@@ -25,6 +25,10 @@ const categorySchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Tối ưu hóa truy vấn MongoDB (Index)
+categorySchema.index({ deleted: 1, parentId: 1 });
+categorySchema.index({ deleted: 1, slug: 1 });
+
 const Category =  mongoose.model('Category', categorySchema, 'category'); 
 
 module.exports = Category;

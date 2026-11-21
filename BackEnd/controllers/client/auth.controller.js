@@ -175,3 +175,106 @@ module.exports.getUserInfo = async (req, res) => {
     });
   }
 };
+
+// [PUT] /client/auth/update-profile
+module.exports.updateProfile = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { fullName, phone, address } = req.body;
+
+    if (!fullName || !fullName.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Họ và tên không được để trống!',
+      });
+    }
+
+    if (!phone || !phone.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Số điện thoại không được để trống!',
+      });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      {
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        address: address ? address.trim() : '',
+      },
+      { new: true }
+    ).select('-password');
+
+    res.status(200).json({
+      success: true,
+      message: 'Cập nhật thông tin tài khoản thành công!',
+      data: updatedUser,
+    });
+  } catch (error) {
+    console.error('Lỗi cập nhật tài khoản:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Có lỗi xảy ra trên hệ thống: ' + error.message,
+    });
+  }
+};
+
+// [PUT] /client/auth/change-password
+module.exports.changePassword = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập mật khẩu hiện tại!',
+      });
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới phải có ít nhất 6 ký tự!',
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Xác nhận mật khẩu mới không khớp!',
+      });
+    }
+
+    // Lấy user kèm mật khẩu hiện tại trong DB
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy thông tin tài khoản!',
+      });
+    }
+
+    if (user.password !== currentPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu hiện tại không chính xác!',
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Đổi mật khẩu thành công! Vui lòng ghi nhớ mật khẩu mới.',
+    });
+  } catch (error) {
+    console.error('Lỗi đổi mật khẩu:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Có lỗi xảy ra trên hệ thống: ' + error.message,
+    });
+  }
+};

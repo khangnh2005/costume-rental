@@ -1,5 +1,6 @@
-const Category = require('../../models/admin/category.model')
-const tree = require('../../helpers/createTree')
+const Category = require('../../models/admin/category.model');
+const tree = require('../../helpers/createTree');
+const cache = require('../../helpers/cache');
 exports.index = async(req,res)=>{
     try {
         const categories = await Category.find({ deleted: false }).sort({ createdAt: -1 });
@@ -48,6 +49,7 @@ module.exports.createPost = async (req, res) => {
         });
 
         await newCategory.save();
+        cache.clearAll();
 
         res.json({
             success: true,
@@ -146,6 +148,7 @@ module.exports.editPatch = async (req, res) => {
     };
 
     const updatedCategory = await Category.findByIdAndUpdate(id, updateData, { new: true });
+    cache.clearAll();
 
     if (!updatedCategory) {
       return res.status(404).json({

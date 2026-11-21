@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 const dotenv = require('dotenv');
 const database = require('./config/database');
 const adminRoutes = require('./routes/admin/index.route');
@@ -14,8 +15,9 @@ dotenv.config();
 // Kết nối database
 database.connect();
 
-// Middleware
+// Middleware tối ưu hóa truyền tải & bảo mật
 app.use(cors());
+app.use(compression()); // Nén Gzip/Brotli giảm tới 70-80% dung lượng JSON trả về
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

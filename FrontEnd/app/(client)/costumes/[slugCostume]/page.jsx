@@ -2,9 +2,11 @@
 import { useState, useEffect, use, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import axios from 'axios';
 import '@/app/css/client/costumes.css';
 import CostumeCard from '../../components/CostumeCard';
+import BookingModal from '../../components/BookingModal';
+import { getClientCostumeDetail } from '@/app/lib/api';
+import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 
 function CostumeDetailContent({ params }) {
   // Thao tác an toàn với params trong React 19 / Next 15+
@@ -18,22 +20,18 @@ function CostumeDetailContent({ params }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
   const [rentalDays, setRentalDays] = useState(1);
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
 
   useEffect(() => {
     const fetchDetail = async () => {
       try {
-        let res;
-        try {
-          res = await axios.get(`http://127.0.0.1:5000/client/costumes/detail/${slugCostume}`);
-        } catch {
-          res = await axios.get(`http://localhost:5000/admin/costumes/detail/${slugCostume}`);
-        }
+        const res = await getClientCostumeDetail(slugCostume);
 
-        if (res.data && res.data.data) {
-          const item = res.data.data;
+        if (res && res.data) {
+          const item = res.data;
           setCostume(item);
-          if (res.data.related) {
-            setRelated(res.data.related);
+          if (res.related) {
+            setRelated(res.related);
           }
           // Chọn size đầu tiên còn hàng làm mặc định
           const availableSize = (item.sizes || []).find((s) => s.quantity > 0);
@@ -147,8 +145,9 @@ function CostumeDetailContent({ params }) {
           >
             {currentImage ? (
               <img
-                src={currentImage}
+                src={getOptimizedImageUrl(currentImage, { width: 900 })}
                 alt={title}
+                decoding="async"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             ) : (
@@ -178,8 +177,10 @@ function CostumeDetailContent({ params }) {
                   onClick={() => setActiveImageIdx(idx)}
                 >
                   <img
-                    src={img}
+                    src={getOptimizedImageUrl(img, { width: 150 })}
                     alt={`${title} ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 </button>
@@ -337,29 +338,60 @@ function CostumeDetailContent({ params }) {
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: 'auto' }}>
-            <a
-              href={`tel:0987654321`}
+            <button
+              type="button"
               className="btn-card-rent"
               style={{
                 padding: '14px 28px',
-                fontSize: '15px',
-                flex: 1,
+                fontSize: '16px',
+                flex: 2,
+                minWidth: '220px',
                 textAlign: 'center',
                 justifyContent: 'center',
+                border: 'none',
+                cursor: 'pointer',
+                backgroundColor: '#1e40af',
+                color: '#ffffff',
+                fontWeight: '800',
+                borderRadius: '10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: '0 4px 12px rgba(30, 64, 175, 0.25)',
+              }}
+              onClick={() => setIsBookingModalOpen(true)}
+            >
+              <span>⚡</span> Đặt Thuê Trang Phục Online
+            </button>
+
+            <a
+              href="tel:0954907714"
+              className="client-btn-login"
+              style={{
+                padding: '14px 20px',
+                fontSize: '14px',
+                textAlign: 'center',
+                justifyContent: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                textDecoration: 'none',
               }}
             >
-              📞 Gọi Đặt Giữ Đồ Ngay: 0987.654.321
+              📞 Hotline Giữ Đồ
             </a>
-            <Link
-              href="/register"
-              className="client-btn-login"
-              style={{ padding: '14px 22px', fontSize: '14px' }}
-            >
-              Đăng Ký Hội Viên Nhận Giảm 10%
-            </Link>
           </div>
         </div>
       </div>
+
+      {/* Booking Modal */}
+      <BookingModal
+        costume={costume}
+        selectedSize={selectedSize}
+        initialDays={rentalDays}
+        isOpen={isBookingModalOpen}
+        onClose={() => setIsBookingModalOpen(false)}
+      />
 
       {/* Description & Policies Box */}
       <div

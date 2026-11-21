@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #ffffff;
+      margin: 0;
+      padding: 30px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .container {
+      background-color: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 20px;
+      display: inline-block;
+      min-width: 100%;
+    }
+    .title-box {
+      text-align: center;
+      margin-bottom: 25px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid #0284c7;
+    }
+    .title-box h1 {
+      margin: 0 0 8px 0;
+      color: #0369a1;
+      font-size: 24px;
+      letter-spacing: 0.5px;
+    }
+    .title-box p {
+      margin: 0;
+      color: #475569;
+      font-size: 14px;
+    }
+    .mermaid {
+      background-color: #ffffff;
+      display: flex;
+      justify-content: center;
+    }
+    /* Custom styling for crisp printing */
+    .er.entityBox {
+      fill: #ffffff !important;
+      stroke: #0369a1 !important;
+      stroke-width: 2px !important;
+    }
+    .er.entityLabel {
+      fill: #0c4a6e !important;
+      font-weight: bold !important;
+      font-size: 15px !important;
+    }
+    .er.relationshipLine {
+      stroke: #0284c7 !important;
+      stroke-width: 2px !important;
+    }
+    .er.relationshipLabel {
+      fill: #0369a1 !important;
+      font-weight: 600 !important;
+    }
+    .er.attributeBoxOdd {
+      fill: #ffffff !important;
+      stroke: #e2e8f0 !important;
+    }
+    .er.attributeBoxEven {
+      fill: #f8fafc !important;
+      stroke: #e2e8f0 !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="capture">
+    <div class="title-box">
+      <h1>SƠ ĐỒ CƠ SỞ DỮ LIỆU QUAN HỆ (RDBMS) - CHUẨN 3NF</h1>
+      <p>Hệ thống Website Cho Thuê Trang Phục (Costume Rental System) - 10 Thực Thể Quan Hệ Hoàn Chỉnh</p>
+    </div>
+    <div class="mermaid">
+
+erDiagram
+    DanhMuc ||--o{ DanhMuc : "co danh muc con"
+    DanhMuc ||--o{ TrangPhuc : "phan loai"
+    TrangPhuc ||--o{ HinhAnhTrangPhuc : "co hinh anh"
+    TrangPhuc ||--o{ BienTheTrangPhuc : "quan ly size"
+    KichCo ||--o{ BienTheTrangPhuc : "ap dung size"
+    NguoiDung ||--o{ DonThue : "dat don thue"
+    DonThue ||--|{ ChiTietDonThue : "danh sach mon"
+    BienTheTrangPhuc ||--o{ ChiTietDonThue : "duoc thue"
+    DonThue ||--o{ ThanhToan : "lich su coc"
+    TrangPhuc ||--o{ DanhGia : "nhan danh gia"
+    NguoiDung ||--o{ DanhGia : "viet danh gia"
+    DonThue ||--o{ DanhGia : "xac thuc thue"
+
+    NguoiDung {
+        int MaNguoiDung PK "Khoa chinh"
+        string HoTen "Ho ten"
+        string Email "Email unique"
+        string SoDienThoai "SDT unique"
+        string MatKhauHash "Mat khau"
+        string DiaChi "Dia chi"
+        string VaiTro "KhachHang/Admin"
+        string TrangThai "HoatDong/Khoa"
+        datetime NgayTao "Ngay tao"
+    }
+    DanhMuc {
+        int MaDanhMuc PK "Khoa chinh"
+        string TenDanhMuc "Ten danh muc"
+        string Slug "Duong dan slug"
+        int MaDanhMucCha FK "DanhMuc cha"
+        string MoTa "Ghi chu mo ta"
+    }
+    TrangPhuc {
+        int MaTrangPhuc PK "Khoa chinh"
+        int MaDanhMuc FK "DanhMuc"
+        string TenTrangPhuc "Ten trang phuc"
+        string Slug "Duong dan slug"
+        string MoTa "Mo ta chi tiet"
+        string MauSac "Mau sac"
+        decimal GiaThueNgay "Gia thue/ngay"
+        decimal TienCocMacDinh "Tien coc goc"
+        string TrangThai "SanSang/TamNgung"
+        datetime NgayTao "Ngay tao"
+    }
+    KichCo {
+        int MaKichCo PK "Khoa chinh"
+        string TenKichCo "S, M, L, XL..."
+        string MoTaThongSo "So do chieu cao/nguc"
+    }
+    BienTheTrangPhuc {
+        int MaBienThe PK "Khoa chinh"
+        int MaTrangPhuc FK "TrangPhuc"
+        int MaKichCo FK "KichCo"
+        int SoLuongTon "So luong trong kho"
+        int SoLuongDangThue "Dang cho khach thue"
+    }
+    HinhAnhTrangPhuc {
+        int MaHinhAnh PK "Khoa chinh"
+        int MaTrangPhuc FK "TrangPhuc"
+        string UrlHinhAnh "Duong dan anh"
+        boolean LaAnhChinh "Anh dai dien"
+    }
+    DonThue {
+        int MaDonThue PK "Khoa chinh"
+        int MaNguoiDung FK "Khach hang"
+        datetime NgayDat "Ngay dat don"
+        datetime NgayBatDauThue "Ngay nhan do"
+        datetime NgayKetThucThue "Ngay hen tra"
+        datetime NgayTraThucTe "Ngay tra thuc te"
+        decimal TongTienThue "Tong tien thue"
+        decimal TongTienCoc "Tong tien coc"
+        decimal TienPhatSinh "Phat tre/hu hong"
+        decimal TienHoanCoc "Tien tra lai khach"
+        string TrangThaiDon "ChoCoc/DangThue..."
+        string DiaChiNhan "Dia chi giao"
+        string SoDienThoaiNhan "SDT nhan"
+        string GhiChu "Ghi chu them"
+    }
+    ChiTietDonThue {
+        int MaChiTiet PK "Khoa chinh"
+        int MaDonThue FK "DonThue"
+        int MaBienThe FK "BienTheTrangPhuc"
+        int SoLuong "So luong thue"
+        decimal DonGiaThue "Gia thue/ngay"
+        decimal TienCocDonVi "Tien coc/mon"
+        decimal ThanhTien "Thanh tien thue"
+    }
+    ThanhToan {
+        int MaThanhToan PK "Khoa chinh"
+        int MaDonThue FK "DonThue"
+        string LoaiGiaoDich "Coc/Thue/HoanCoc"
+        decimal SoTien "So tien GD"
+        string PhuongThuc "TienMat/ChuyenKhoan"
+        string TrangThai "ThanhCong/Cho"
+        string MaGiaoDichNgoai "Ma GD Ngan hang"
+        datetime NgayThanhToan "Thoi gian GD"
+    }
+    DanhGia {
+        int MaDanhGia PK "Khoa chinh"
+        int MaTrangPhuc FK "TrangPhuc"
+        int MaNguoiDung FK "NguoiDung"
+        int MaDonThue FK "DonThue"
+        int SoSao "1 den 5 sao"
+        string NhanXet "Noi dung danh gia"
+        datetime NgayDanhGia "Ngay danh gia"
+    }
+
+    </div>
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        background: '#ffffff',
+        primaryColor: '#f0f9ff',
+        primaryTextColor: '#0c4a6e',
+        primaryBorderColor: '#0284c7',
+        lineColor: '#0284c7',
+        secondaryColor: '#ffffff',
+        tertiaryColor: '#f8fafc',
+        fontFamily: 'Segoe UI, Arial, sans-serif',
+        fontSize: '13px'
+      }
+    });
+  </script>
+</body>
+</html>

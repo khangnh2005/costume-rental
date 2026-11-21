@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    body { background: #fff; margin: 20px; }
+  </style>
+</head>
+<body>
+  <div class="mermaid">
+
+classDiagram
+    direction TB
+
+    class users {
+        +ObjectId _id PK
+        +String fullName
+        +String email UNIQUE
+        +String phone UNIQUE
+        +String password
+        +String address
+        +String role
+        +String status
+        +Date createdAt
+        +Date updatedAt
+    }
+
+    class categories {
+        +ObjectId _id PK
+        +String name
+        +String slug UNIQUE
+        +ObjectId parentId REF
+        +String description
+        +Boolean deleted
+    }
+
+    class costumes {
+        +ObjectId _id PK
+        +ObjectId categoryId REF
+        +String title
+        +String slug UNIQUE
+        +String description
+        +String color
+        +Number dailyRentalPrice
+        +Number depositPrice
+        +String_Array images
+        +SizeItem_Array sizes
+        +String status
+        +Number averageRating
+        +Number ratingCount
+        +Date createdAt
+    }
+
+    class SizeItem {
+        +String size
+        +Number quantity
+    }
+
+    class rental_orders {
+        +ObjectId _id PK
+        +String orderCode
+        +ObjectId userId REF
+        +CustomerSnapshot customerSnapshot
+        +RentalPeriod rentalPeriod
+        +OrderItem_Array items
+        +Pricing pricing
+        +PaymentItem_Array payments
+        +String orderStatus
+        +String notes
+        +Date createdAt
+    }
+
+    class CustomerSnapshot {
+        +String fullName
+        +String phone
+        +String shippingAddress
+    }
+
+    class RentalPeriod {
+        +Date startDate
+        +Date endDate
+        +Date actualReturnDate
+        +Number rentalDays
+    }
+
+    class OrderItem {
+        +ObjectId costumeId REF
+        +String title
+        +String size
+        +Number quantity
+        +String image
+        +Number dailyPrice
+        +Number depositPrice
+        +Number subtotalRental
+    }
+
+    class Pricing {
+        +Number totalRental
+        +Number totalDeposit
+        +Number penaltyFee
+        +Number refundDeposit
+        +Number totalPayment
+    }
+
+    class PaymentItem {
+        +String type
+        +Number amount
+        +String method
+        +String status
+        +String transactionCode
+        +Date paidAt
+    }
+
+    class reviews {
+        +ObjectId _id PK
+        +ObjectId costumeId REF
+        +ObjectId userId REF
+        +ObjectId orderId REF
+        +Number rating
+        +String comment
+        +String_Array images
+        +Date createdAt
+    }
+
+    costumes *-- SizeItem : "embeds sizes [ ]"
+    rental_orders *-- CustomerSnapshot : "embeds customer"
+    rental_orders *-- RentalPeriod : "embeds period"
+    rental_orders *-- OrderItem : "embeds items [ ]"
+    rental_orders *-- Pricing : "embeds pricing"
+    rental_orders *-- PaymentItem : "embeds payments [ ]"
+
+    costumes ..> categories : "ref categoryId"
+    rental_orders ..> users : "ref userId"
+    reviews ..> costumes : "ref costumeId"
+    reviews ..> users : "ref userId"
+    reviews ..> rental_orders : "ref orderId"
+
+  </div>
+  <script>
+    mermaid.initialize({ startOnLoad: true, theme: 'default' });
+  </script>
+</body>
+</html>

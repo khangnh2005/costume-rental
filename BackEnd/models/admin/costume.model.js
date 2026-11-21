@@ -60,6 +60,23 @@ const costumeSchema = new mongoose.Schema(
             min: 0,
             default: 0
         },
+        depositPrice: {
+            type: Number,
+            min: 0,
+            default: 0
+        },
+        material: {
+            type: String,
+            default: ""
+        },
+        averageRating: {
+            type: Number,
+            default: 5
+        },
+        ratingCount: {
+            type: Number,
+            default: 0
+        },
         status: {
             type: String, 
             default: "active"
@@ -67,6 +84,11 @@ const costumeSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+// Tối ưu hóa truy vấn MongoDB (Index)
+costumeSchema.index({ deleted: 1, status: 1, createdAt: -1 });
+costumeSchema.index({ deleted: 1, status: 1, categoryId: 1 });
+costumeSchema.index({ deleted: 1, status: 1, dailyRentalPrice: 1 });
 
 const Costume =  mongoose.model('Costume', costumeSchema, 'costume');
 

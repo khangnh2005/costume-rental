@@ -3,9 +3,21 @@ const User = require('../../models/client/user.model');
 module.exports.requireAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
-    const token = authHeader && authHeader.startsWith('Bearer ')
-      ? authHeader.split(' ')[1]
-      : req.query.tokenUser;
+    let token = null;
+
+    if (authHeader) {
+      if (authHeader.startsWith('Bearer ')) {
+        token = authHeader.split(' ')[1];
+      } else {
+        token = authHeader;
+      }
+    } else if (req.headers['token-user']) {
+      token = req.headers['token-user'];
+    } else if (req.query && req.query.tokenUser) {
+      token = req.query.tokenUser;
+    } else if (req.body && req.body.tokenUser) {
+      token = req.body.tokenUser;
+    }
 
     if (!token) {
       return res.status(401).json({

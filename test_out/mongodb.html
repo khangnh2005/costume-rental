@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    body {
+      background-color: #ffffff;
+      margin: 30px;
+      font-family: Arial, sans-serif;
+    }
+    .mermaid {
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="mermaid">
+
+classDiagram
+    direction TB
+
+    class User {
+        +ObjectId _id
+        +String fullName
+        +String email
+        +String phone
+        +String password
+        +String address
+        +String role
+        +String status
+        +Date createdAt
+    }
+
+    class Category {
+        +ObjectId _id
+        +String name
+        +String slug
+        +ObjectId parentId
+        +String description
+        +Boolean deleted
+    }
+
+    class Costume {
+        +ObjectId _id
+        +ObjectId categoryId
+        +String title
+        +String slug
+        +String description
+        +String color
+        +Number dailyRentalPrice
+        +Number depositPrice
+        +Array~String~ images
+        +Array~SizeEmbedded~ sizes
+        +String status
+        +Number averageRating
+        +Date createdAt
+    }
+
+    class SizeEmbedded {
+        +String size
+        +Number quantity
+    }
+
+    class RentalOrder {
+        +ObjectId _id
+        +String orderCode
+        +ObjectId userId
+        +CustomerSnapshot customerSnapshot
+        +RentalPeriod rentalPeriod
+        +Array~ItemEmbedded~ items
+        +Pricing pricing
+        +Array~PaymentEmbedded~ payments
+        +String orderStatus
+        +String notes
+        +Date createdAt
+    }
+
+    class CustomerSnapshot {
+        +String fullName
+        +String phone
+        +String shippingAddress
+    }
+
+    class RentalPeriod {
+        +Date startDate
+        +Date endDate
+        +Date actualReturnDate
+        +Number rentalDays
+    }
+
+    class ItemEmbedded {
+        +ObjectId costumeId
+        +String title
+        +String size
+        +Number quantity
+        +String image
+        +Number dailyPrice
+        +Number depositPrice
+        +Number subtotalRental
+    }
+
+    class Pricing {
+        +Number totalRental
+        +Number totalDeposit
+        +Number penaltyFee
+        +Number refundDeposit
+        +Number totalPayment
+    }
+
+    class PaymentEmbedded {
+        +String type
+        +Number amount
+        +String method
+        +String status
+        +String transactionCode
+        +Date paidAt
+    }
+
+    class Review {
+        +ObjectId _id
+        +ObjectId costumeId
+        +ObjectId userId
+        +ObjectId orderId
+        +Number rating
+        +String comment
+        +Array~String~ images
+        +Date createdAt
+    }
+
+    Costume *-- SizeEmbedded : "embeds sizes [ ]"
+    RentalOrder *-- ItemEmbedded : "embeds items [ ]"
+    RentalOrder *-- PaymentEmbedded : "embeds payments [ ]"
+    RentalOrder *-- CustomerSnapshot : "embeds customer"
+    RentalOrder *-- RentalPeriod : "embeds period"
+    RentalOrder *-- Pricing : "embeds pricing"
+    Costume ..> Category : "ref categoryId"
+    RentalOrder ..> User : "ref userId"
+    Review ..> Costume : "ref costumeId"
+    Review ..> User : "ref userId"
+
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        background: '#ffffff',
+        primaryColor: '#f0fdf4',
+        primaryTextColor: '#064e3b',
+        primaryBorderColor: '#059669',
+        lineColor: '#047857',
+        secondaryColor: '#ffffff',
+        tertiaryColor: '#f8fafc',
+        fontFamily: 'Arial',
+        fontSize: '13px'
+      }
+    });
+  </script>
+</body>
+</html>

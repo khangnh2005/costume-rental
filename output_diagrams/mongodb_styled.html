@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #ffffff;
+      margin: 0;
+      padding: 30px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .container {
+      background-color: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 20px;
+      display: inline-block;
+      min-width: 100%;
+    }
+    .title-box {
+      text-align: center;
+      margin-bottom: 25px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid #059669;
+    }
+    .title-box h1 {
+      margin: 0 0 8px 0;
+      color: #047857;
+      font-size: 24px;
+      letter-spacing: 0.5px;
+    }
+    .title-box p {
+      margin: 0;
+      color: #475569;
+      font-size: 14px;
+    }
+    .mermaid {
+      background-color: #ffffff;
+      display: flex;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="capture">
+    <div class="title-box">
+      <h1>SƠ ĐỒ CƠ SỞ DỮ LIỆU ĐỐI TƯỢNG (MONGODB / NOSQL DOCUMENT MODEL)</h1>
+      <p>Hệ thống Website Cho Thuê Trang Phục - Triết Lý Embedding & Referencing của MongoDB</p>
+    </div>
+    <div class="mermaid">
+
+classDiagram
+    direction TB
+
+    class users {
+        <<Collection: users>>
+        +ObjectId _id PK
+        +String fullName
+        +String email UNIQUE
+        +String phone UNIQUE
+        +String password
+        +String address
+        +String role
+        +String status
+        +Date createdAt
+        +Date updatedAt
+    }
+
+    class categories {
+        <<Collection: categories>>
+        +ObjectId _id PK
+        +String name
+        +String slug UNIQUE
+        +ObjectId parentId REF
+        +String description
+        +Boolean deleted
+    }
+
+    class costumes {
+        <<Collection: costumes>>
+        +ObjectId _id PK
+        +ObjectId categoryId REF
+        +String title
+        +String slug UNIQUE
+        +String description
+        +String color
+        +Number dailyRentalPrice
+        +Number depositPrice
+        +String_Array images
+        +SizeItem_Array sizes
+        +String status
+        +Number averageRating
+        +Number ratingCount
+        +Date createdAt
+    }
+
+    class SizeItem {
+        <<Embedded in costumes>>
+        +String size
+        +Number quantity
+    }
+
+    class rental_orders {
+        <<Collection: rental_orders>>
+        +ObjectId _id PK
+        +String orderCode
+        +ObjectId userId REF
+        +CustomerSnapshot customerSnapshot
+        +RentalPeriod rentalPeriod
+        +OrderItem_Array items
+        +Pricing pricing
+        +PaymentItem_Array payments
+        +String orderStatus
+        +String notes
+        +Date createdAt
+    }
+
+    class CustomerSnapshot {
+        <<Embedded Object>>
+        +String fullName
+        +String phone
+        +String shippingAddress
+    }
+
+    class RentalPeriod {
+        <<Embedded Object>>
+        +Date startDate
+        +Date endDate
+        +Date actualReturnDate
+        +Number rentalDays
+    }
+
+    class OrderItem {
+        <<Embedded in items>>
+        +ObjectId costumeId REF
+        +String title
+        +String size
+        +Number quantity
+        +String image
+        +Number dailyPrice
+        +Number depositPrice
+        +Number subtotalRental
+    }
+
+    class Pricing {
+        <<Embedded Object>>
+        +Number totalRental
+        +Number totalDeposit
+        +Number penaltyFee
+        +Number refundDeposit
+        +Number totalPayment
+    }
+
+    class PaymentItem {
+        <<Embedded in payments>>
+        +String type
+        +Number amount
+        +String method
+        +String status
+        +String transactionCode
+        +Date paidAt
+    }
+
+    class reviews {
+        <<Collection: reviews>>
+        +ObjectId _id PK
+        +ObjectId costumeId REF
+        +ObjectId userId REF
+        +ObjectId orderId REF
+        +Number rating
+        +String comment
+        +String_Array images
+        +Date createdAt
+    }
+
+    costumes *-- SizeItem : "nhung mang sizes [ ]"
+    rental_orders *-- CustomerSnapshot : "nhung snapshot khach hang"
+    rental_orders *-- RentalPeriod : "nhung thoi gian thue"
+    rental_orders *-- OrderItem : "nhung mang items [ ]"
+    rental_orders *-- Pricing : "nhung thong tin gia"
+    rental_orders *-- PaymentItem : "nhung mang payments [ ]"
+
+    costumes ..> categories : "tham chieu categoryId"
+    rental_orders ..> users : "tham chieu userId"
+    reviews ..> costumes : "tham chieu costumeId"
+    reviews ..> users : "tham chieu userId"
+    reviews ..> rental_orders : "tham chieu orderId"
+
+    </div>
+  </div>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      themeVariables: {
+        background: '#ffffff',
+        primaryColor: '#f0fdf4',
+        primaryTextColor: '#064e3b',
+        primaryBorderColor: '#059669',
+        lineColor: '#047857',
+        secondaryColor: '#ffffff',
+        tertiaryColor: '#f8fafc',
+        fontFamily: 'Segoe UI, Arial, sans-serif',
+        fontSize: '13px'
+      }
+    });
+  </script>
+</body>
+</html>

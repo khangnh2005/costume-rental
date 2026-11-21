@@ -2,12 +2,16 @@
 import { useState, useEffect, useMemo, use, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import axios from 'axios';
 import '@/app/css/client/costumes.css';
 
 import CostumeCard from '../components/CostumeCard';
 import CostumeFilters from '../components/CostumeFilters';
 import CostumeDetailModal from '../components/CostumeDetailModal';
+import {
+  getClientCategoryDetail,
+  getClientCostumes,
+  getClientCategories,
+} from '@/app/lib/api';
 
 function CategoryContent({ params }) {
   const resolvedParams = use(params);
@@ -43,45 +47,23 @@ function CategoryContent({ params }) {
       setLoading(true);
       setNotFound(false);
       try {
-        // 1. Chi tiết danh mục
-        let catRes;
-        try {
-          catRes = await axios.get(`http://localhost:5000/client/categories/${slug}`);
-        } catch {
-          catRes = await axios.get(`http://127.0.0.1:5000/client/categories/${slug}`);
-        }
+        // Tải song song Chi tiết danh mục, Trang phục theo danh mục, và Danh mục phụ sidebar
+        const [catRes, costumesData, allCats] = await Promise.all([
+          getClientCategoryDetail(slug),
+          getClientCostumes(`category=${slug}`),
+          getClientCategories(),
+        ]);
 
-        if (catRes.data && catRes.data.data) {
-          setCategory(catRes.data.data);
+        if (catRes && catRes.data) {
+          setCategory(catRes.data);
         } else {
           setNotFound(true);
           setLoading(false);
           return;
         }
 
-        // 2. Danh sách trang phục theo danh mục (slug)
-        let costumesRes;
-        try {
-          costumesRes = await axios.get(`http://localhost:5000/client/costumes?category=${slug}`);
-        } catch {
-          costumesRes = await axios.get(`http://127.0.0.1:5000/client/costumes?category=${slug}`);
-        }
-
-        if (costumesRes.data && costumesRes.data.data) {
-          setCostumes(costumesRes.data.data);
-        }
-
-        // 3. Toàn bộ danh mục phục vụ bộ lọc sidebar
-        let allCatsRes;
-        try {
-          allCatsRes = await axios.get('http://localhost:5000/client/categories');
-        } catch {
-          allCatsRes = await axios.get('http://127.0.0.1:5000/client/categories');
-        }
-
-        if (allCatsRes.data && allCatsRes.data.data) {
-          setAllCategories(allCatsRes.data.data);
-        }
+        setCostumes(costumesData || []);
+        setAllCategories(allCats || []);
       } catch (err) {
         console.error('Lỗi nạp dữ liệu danh mục:', err);
         setNotFound(true);

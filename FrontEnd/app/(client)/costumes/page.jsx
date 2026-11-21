@@ -2,12 +2,12 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import axios from 'axios';
 import '@/app/css/client/costumes.css';
 
 import CostumeCard from '../components/CostumeCard';
 import CostumeFilters from '../components/CostumeFilters';
 import CostumeDetailModal from '../components/CostumeDetailModal';
+import { getClientCostumes, getClientCategories } from '@/app/lib/api';
 
 function CostumesContent() {
   const router = useRouter();
@@ -57,37 +57,33 @@ function CostumesContent() {
     if (urlCategory) setSelectedCategory(urlCategory);
   }, [urlSearch, urlCategory]);
 
-  // Nạp dữ liệu
+  // Nạp dữ liệu đồng thời với bộ nhớ đệm
   useEffect(() => {
+    let isMounted = true;
     const fetchData = async () => {
       try {
-        let costumesRes;
-        try {
-          costumesRes = await axios.get('http://127.0.0.1:5000/client/costumes');
-        } catch {
-          costumesRes = await axios.get('http://localhost:5000/admin/costumes');
-        }
-        if (costumesRes.data && costumesRes.data.data) {
-          setCostumes(costumesRes.data.data);
-        }
+        const [costumesData, categoriesData] = await Promise.all([
+          getClientCostumes(),
+          getClientCategories(),
+        ]);
 
-        let catRes;
-        try {
-          catRes = await axios.get('http://127.0.0.1:5000/client/categories');
-        } catch {
-          catRes = await axios.get('http://localhost:5000/admin/categories');
-        }
-        if (catRes.data && catRes.data.data) {
-          setCategories(catRes.data.data);
+        if (isMounted) {
+          setCostumes(costumesData || []);
+          setCategories(categoriesData || []);
         }
       } catch (err) {
         console.error('Lỗi nạp danh sách trang phục:', err);
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchData();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Xử lý Lọc & Tìm kiếm

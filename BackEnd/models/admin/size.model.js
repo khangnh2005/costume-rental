@@ -19,4 +19,7 @@ const sizeSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Tối ưu hóa truy vấn MongoDB (Index)
+sizeSchema.index({ deleted: 1 });
+
 module.exports = mongoose.model('Size', sizeSchema, 'size');

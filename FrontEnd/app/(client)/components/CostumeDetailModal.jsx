@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import BookingModal from './BookingModal';
+import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 
 export default function CostumeDetailModal({ costume, onClose }) {
   if (!costume) return null;
@@ -20,6 +22,7 @@ export default function CostumeDetailModal({ costume, onClose }) {
   } = costume;
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   const formatPrice = (val) => {
     return new Intl.NumberFormat('vi-VN').format(val || 0);
@@ -49,7 +52,11 @@ export default function CostumeDetailModal({ costume, onClose }) {
           <div>
             <div className="modal-gallery-main">
               {currentImage ? (
-                <img src={currentImage} alt={title} />
+                <img
+                  src={getOptimizedImageUrl(currentImage, { width: 700 })}
+                  alt={title}
+                  decoding="async"
+                />
               ) : (
                 <div className="card-no-image">📷 Chưa có hình ảnh</div>
               )}
@@ -64,7 +71,12 @@ export default function CostumeDetailModal({ costume, onClose }) {
                     className={`modal-thumb-btn ${idx === activeImageIdx ? 'active' : ''}`}
                     onClick={() => setActiveImageIdx(idx)}
                   >
-                    <img src={img} alt={`${title} ${idx + 1}`} />
+                    <img
+                      src={getOptimizedImageUrl(img, { width: 120 })}
+                      alt={`${title} ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </button>
                 ))}
               </div>
@@ -166,25 +178,45 @@ export default function CostumeDetailModal({ costume, onClose }) {
 
             {/* Actions */}
             <div style={{ display: 'flex', gap: '10px', marginTop: 'auto' }}>
+              <button
+                type="button"
+                className="btn-card-rent"
+                style={{
+                  textAlign: 'center',
+                  flex: 1.2,
+                  padding: '12px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: '#1e40af',
+                  color: '#ffffff',
+                  fontWeight: '700',
+                  borderRadius: '8px',
+                }}
+                onClick={() => setIsBookingOpen(true)}
+              >
+                ⚡ Đặt Thuê Ngay
+              </button>
               <Link
                 href={`/costumes/${slug || _id}`}
-                className="btn-card-rent"
+                className="client-btn-login"
                 style={{ textAlign: 'center', flex: 1, padding: '12px' }}
                 onClick={onClose}
               >
-                Xem Chi Tiết Đầy Đủ 🔍
+                Chi Tiết Đầy Đủ 🔍
               </Link>
-              <a
-                href="tel:0987654321"
-                className="client-btn-login"
-                style={{ padding: '12px 18px', textAlign: 'center' }}
-              >
-                📞 Gọi Giữ Đồ
-              </a>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Booking Modal */}
+      <BookingModal
+        costume={costume}
+        selectedSize={sizes && sizes[0] ? (sizes[0].title || sizes[0].sizeId) : ''}
+        initialDays={1}
+        isOpen={isBookingOpen}
+        onClose={() => setIsBookingOpen(false)}
+      />
     </div>
   );
 }

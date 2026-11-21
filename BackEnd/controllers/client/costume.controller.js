@@ -1,6 +1,14 @@
 const Costume = require('../../models/admin/costume.model');
 const Size = require('../../models/admin/size.model');
 const Category = require('../../models/admin/category.model');
+const cache = require('../../helpers/cache');
+
+// Helper lấy danh mục và size từ Cache bộ nhớ (tránh query Atlas lặp lại nhiều lần)
+const getCachedCategories = () =>
+  cache.getOrSet('all_categories_flat', () => Category.find({ deleted: false }).lean(), 10 * 60 * 1000);
+
+const getCachedSizes = () =>
+  cache.getOrSet('all_sizes_flat', () => Size.find({ deleted: false }).lean(), 10 * 60 * 1000);
 
 // Helper đệ quy lấy toàn bộ ID của các danh mục con cháu
 const getAllDescendantCategoryIds = (allCategories, rootId) => {
@@ -37,7 +45,8 @@ module.exports.index = async (req, res) => {
       ];
     }
 
-    const categories = await Category.find({ deleted: false });
+    // Đọc nhanh từ cache (0ms) thay vì gọi MongoDB Atlas
+    const categories = await getCachedCategories();
 
     // Hỗ trợ lọc theo danh mục bằng slug hoặc _id, bao gồm cả danh mục con cháu
     if (category && category !== 'all') {
@@ -65,8 +74,11 @@ module.exports.index = async (req, res) => {
     else if (sort === 'name-asc') sortObj = { title: 1 };
     else if (sort === 'name-desc') sortObj = { title: -1 };
 
-    const costumes = await Costume.find(find).sort(sortObj);
-    const sizes = await Size.find({ deleted: false });
+    // Dùng .lean() tăng tốc truy vấn gấp 3-5 lần và giảm tiêu tốn RAM
+    const [costumes, sizes] = await Promise.all([
+      Costume.find(find).sort(sortObj).lean(),
+      getCachedSizes(),
+    ]);
 
     const sizeMap = {};
     sizes.forEach((s) => {
@@ -81,12 +93,11 @@ module.exports.index = async (req, res) => {
     });
 
     let data = costumes.map((item) => {
-      const costumeObj = item.toObject();
-      const catId = costumeObj.categoryId ? costumeObj.categoryId.toString() : '';
+      const catId = item.categoryId ? item.categoryId.toString() : '';
 
-      costumeObj.categoryName = categoryMap[catId] || 'Chưa phân loại';
-      costumeObj.categorySlug = categorySlugMap[catId] || '';
-      costumeObj.sizes = (costumeObj.sizes || []).map((s) => {
+      item.categoryName = categoryMap[catId] || 'Chưa phân loại';
+      item.categorySlug = categorySlugMap[catId] || '';
+      item.sizes = (item.sizes || []).map((s) => {
         const sId = s.sizeId ? s.sizeId.toString() : '';
         return {
           sizeId: sId,
@@ -94,7 +105,7 @@ module.exports.index = async (req, res) => {
           quantity: s.quantity,
         };
       });
-      return costumeObj;
+      return item;
     });
 
     // Lọc theo size nếu có yêu cầu
@@ -127,10 +138,10 @@ module.exports.detail = async (req, res) => {
     let costume = null;
 
     if (id && id.match(/^[0-9a-fA-F]{24}$/)) {
-      costume = await Costume.findOne({ _id: id, deleted: false });
+      costume = await Costume.findOne({ _id: id, deleted: false }).lean();
     }
     if (!costume && id) {
-      costume = await Costume.findOne({ slug: id, deleted: false });
+      costume = await Costume.findOne({ slug: id, deleted: false }).lean();
     }
 
     if (!costume) {
@@ -140,20 +151,23 @@ module.exports.detail = async (req, res) => {
       });
     }
 
-    const sizes = await Size.find({ deleted: false });
-    const category = costume.categoryId
-      ? await Category.findById(costume.categoryId)
-      : null;
+    const [sizes, categories] = await Promise.all([
+      getCachedSizes(),
+      getCachedCategories(),
+    ]);
 
     const sizeMap = {};
     sizes.forEach((s) => {
       sizeMap[s._id.toString()] = s.title;
     });
 
-    const costumeObj = costume.toObject();
-    costumeObj.categoryName = category ? category.name : 'Chưa phân loại';
-    costumeObj.categorySlug = category ? category.slug : '';
-    costumeObj.sizes = (costumeObj.sizes || []).map((s) => {
+    const category = categories.find(
+      (c) => c._id.toString() === (costume.categoryId || '').toString()
+    );
+
+    costume.categoryName = category ? category.name : 'Chưa phân loại';
+    costume.categorySlug = category ? category.slug : '';
+    costume.sizes = (costume.sizes || []).map((s) => {
       const sId = s.sizeId ? s.sizeId.toString() : '';
       return {
         sizeId: sId,
@@ -170,19 +184,20 @@ module.exports.detail = async (req, res) => {
         _id: { $ne: costume._id },
         deleted: false,
         status: 'active',
-      }).limit(4);
+      })
+        .limit(4)
+        .lean();
 
       relatedCostumes = related.map((item) => {
-        const obj = item.toObject();
-        obj.categoryName = category ? category.name : '';
-        obj.categorySlug = category ? category.slug : '';
-        return obj;
+        item.categoryName = category ? category.name : '';
+        item.categorySlug = category ? category.slug : '';
+        return item;
       });
     }
 
     res.json({
       success: true,
-      data: costumeObj,
+      data: costume,
       related: relatedCostumes,
     });
   } catch (error) {

@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { apiGet, apiPost, apiPut } from '@/app/lib/api';
 
 const AuthContext = createContext({
   user: null,
@@ -12,43 +12,7 @@ const AuthContext = createContext({
   setUser: () => {},
 });
 
-const API_BASE_URLS = ['http://localhost:5000', 'http://127.0.0.1:5000'];
-
-// Helper thực hiện POST với fallback cổng
-const apiPost = async (path, body, headers = {}) => {
-  let lastError;
-  for (const baseUrl of API_BASE_URLS) {
-    try {
-      const res = await axios.post(`${baseUrl}${path}`, body, { headers });
-      return res.data;
-    } catch (err) {
-      lastError = err;
-      // Nếu server đã phản hồi (status 400, 401, 403, 500...), nghĩa là kết nối được, trả về lỗi từ server
-      if (err.response) {
-        throw err;
-      }
-      // Nếu lỗi mạng (ERR_CONNECTION_REFUSED), thử tiếp URL tiếp theo
-    }
-  }
-  throw lastError;
-};
-
-// Helper thực hiện GET với fallback cổng
-const apiGet = async (path, headers = {}) => {
-  let lastError;
-  for (const baseUrl of API_BASE_URLS) {
-    try {
-      const res = await axios.get(`${baseUrl}${path}`, { headers });
-      return res.data;
-    } catch (err) {
-      lastError = err;
-      if (err.response) {
-        throw err;
-      }
-    }
-  }
-  throw lastError;
-};
+export { apiPost, apiGet, apiPut };
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -222,6 +186,81 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Cập nhật thông tin cá nhân
+  const updateProfile = async ({ fullName, phone, address }) => {
+    try {
+      if (!token) throw new Error('Vui lòng đăng nhập để thực hiện!');
+
+      const res = await apiPut(
+        '/client/auth/update-profile',
+        { fullName, phone, address },
+        { Authorization: `Bearer ${token}` }
+      );
+
+      if (res && res.success && res.data) {
+        const updatedUser = {
+          ...user,
+          fullName: res.data.fullName,
+          phone: res.data.phone,
+          address: res.data.address || '',
+        };
+
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('hk_user', JSON.stringify(updatedUser));
+        }
+
+        setUser(updatedUser);
+
+        return {
+          success: true,
+          message: res.message || 'Cập nhật thông tin thành công!',
+          user: updatedUser,
+        };
+      }
+
+      return {
+        success: false,
+        message: res.message || 'Cập nhật không thành công',
+      };
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        err.message ||
+        'Có lỗi xảy ra khi cập nhật thông tin.';
+      return {
+        success: false,
+        message: msg,
+      };
+    }
+  };
+
+  // Đổi mật khẩu
+  const changePassword = async ({ currentPassword, newPassword, confirmPassword }) => {
+    try {
+      if (!token) throw new Error('Vui lòng đăng nhập để thực hiện!');
+
+      const res = await apiPut(
+        '/client/auth/change-password',
+        { currentPassword, newPassword, confirmPassword },
+        { Authorization: `Bearer ${token}` }
+      );
+
+      return {
+        success: res.success,
+        message: res.message || 'Đổi mật khẩu thành công!',
+      };
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        err.message ||
+        'Có lỗi xảy ra khi đổi mật khẩu.';
+      return {
+        success: false,
+        message: msg,
+      };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -233,6 +272,8 @@ export function AuthProvider({ children }) {
         register,
         logout,
         setUser,
+        updateProfile,
+        changePassword,
       }}
     >
       {children}

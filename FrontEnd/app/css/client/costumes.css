@@ -409,6 +409,8 @@
   display: flex;
   flex-direction: column;
   position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: 300px 460px;
 }
 
 .costume-client-card:hover {
