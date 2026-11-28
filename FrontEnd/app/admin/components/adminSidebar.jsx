@@ -5,40 +5,35 @@ import { usePathname } from 'next/navigation';
 export default function AdminSidebar() {
   const pathname = usePathname();
 
+  const navItems = [
+    { href: '/admin', label: 'Tổng quan', exact: true },
+    { href: '/admin/categories', label: 'Quản lý danh mục' },
+    { href: '/admin/costumes', label: 'Quản lý trang phục' },
+    { href: '/admin/orders', label: 'Quản lý đơn hàng' },
+    { href: '/admin/slips', label: 'Phiếu thuê & Phiếu trả' },
+    { href: '/admin/users', label: 'Quản lý người dùng' },
+  ];
+
   return (
     <aside className="admin-sidebar">
-      <div className="sidebar-brand">
-        <h2>ADMIN</h2>
-      </div>
+      <ul className="sidebar-menu">
+        {navItems.map((item) => {
+          const isActive = item.exact
+            ? pathname === item.href
+            : pathname.startsWith(item.href);
 
-      <nav className="sidebar-nav">
-        <ul>
-          <li>
-            <Link 
-              href="/admin" 
-              className={pathname === '/admin' ? 'active' : ''}
-            >
-              Tổng quan
-            </Link>
-          </li>
-          <li>
-            <Link 
-              href="/admin/categories" 
-              className={pathname.startsWith('/admin/categories') ? 'active' : ''}
-            >
-              Quản lý danh mục
-            </Link>
-          </li>
-          <li>
-            <Link 
-              href="/admin/costumes" 
-              className={pathname.startsWith('/admin/costumes') ? 'active' : ''}
-            >
-              Quản lý trang phục
-            </Link>
-          </li>
-        </ul>
-      </nav>
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className={`sidebar-link ${isActive ? 'active' : ''}`}
+              >
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </aside>
   );
 }

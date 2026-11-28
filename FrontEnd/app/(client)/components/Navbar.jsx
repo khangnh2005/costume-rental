@@ -1,15 +1,26 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
-import { getClientCategories } from '@/app/lib/api';
+import { useCart } from '@/app/context/CartContext';
+import { getClientCategories, apiGet, apiPatch } from '@/app/lib/api';
+import SlipModal from './SlipModal';
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
+  const { cartCount, openCart } = useCart();
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
+
+  // Thông báo & Phiếu thuê/trả
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [noticeLoading, setNoticeLoading] = useState(false);
+  const [activeSlip, setActiveSlip] = useState(null);
+  const noticeWrapperRef = useRef(null);
 
   // Chỉ lấy danh mục thực tế từ Database
   const [categories, setCategories] = useState([]);
@@ -41,6 +52,107 @@ export default function Navbar() {
       isMounted = false;
     };
   }, []);
+
+  const fetchNotifications = useCallback(async () => {
+    if (!user || !token) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await apiGet('/client/notifications', {
+        Authorization: `Bearer ${token}`,
+      });
+      if (res && res.success) {
+        setNotifications(res.data || []);
+        setUnreadCount(res.unreadCount || 0);
+      }
+    } catch (err) {
+      console.error('Lỗi tải thông báo:', err);
+    }
+  }, [user, token]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications, pathname]);
+
+  useEffect(() => {
+    const handleRefresh = () => fetchNotifications();
+    window.addEventListener('hk-notifications-updated', handleRefresh);
+    return () => window.removeEventListener('hk-notifications-updated', handleRefresh);
+  }, [fetchNotifications]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (noticeWrapperRef.current && !noticeWrapperRef.current.contains(e.target)) {
+        setNoticeOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleToggleNotice = async () => {
+    const nextOpen = !noticeOpen;
+    setNoticeOpen(nextOpen);
+    if (nextOpen && user && token) {
+      setNoticeLoading(true);
+      await fetchNotifications();
+      setNoticeLoading(false);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!token) return;
+    try {
+      await apiPatch('/client/notifications/read-all', {}, { Authorization: `Bearer ${token}` });
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+    } catch (err) {
+      console.error('Lỗi đánh dấu đã đọc:', err);
+    }
+  };
+
+  const handleClickNotification = async (notice) => {
+    if (!notice.isRead && token) {
+      try {
+        const res = await apiPatch(
+          `/client/notifications/${notice._id}/read`,
+          {},
+          { Authorization: `Bearer ${token}` }
+        );
+        setNotifications((prev) =>
+          prev.map((n) => (n._id === notice._id ? { ...n, isRead: true } : n))
+        );
+        if (res && typeof res.unreadCount === 'number') {
+          setUnreadCount(res.unreadCount);
+        } else {
+          setUnreadCount((c) => Math.max(0, c - 1));
+        }
+      } catch (err) {
+        console.error('Lỗi cập nhật thông báo:', err);
+      }
+    }
+
+    if ((notice.slipId || notice.slipCode) && token) {
+      try {
+        const slipRef = notice.slipId || notice.slipCode;
+        const res = await apiGet(`/client/slips/detail/${slipRef}`, {
+          Authorization: `Bearer ${token}`,
+        });
+        if (res && res.success && res.data) {
+          setNoticeOpen(false);
+          setActiveSlip(res.data);
+          return;
+        }
+      } catch (err) {
+        console.error('Lỗi tải chi tiết phiếu:', err);
+      }
+    }
+
+    setNoticeOpen(false);
+    router.push('/profile?tab=orders');
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -78,12 +190,90 @@ export default function Navbar() {
             <span>Giờ mở cửa: 9h - 20h mỗi ngày</span>
           </div>
 
-          <div className="client-topbar-right">
-            <Link href="/register" className="client-topbar-notice">
-              <span className="client-notice-icon">🔔</span>
-              <span>Thông báo của tôi</span>
-              <span className="client-notice-badge">5</span>
-            </Link>
+          <div className="client-topbar-right" ref={noticeWrapperRef}>
+            <div className="client-notice-wrapper">
+              <button
+                type="button"
+                className="client-topbar-notice"
+                onClick={handleToggleNotice}
+              >
+                <span className="client-notice-icon">🔔</span>
+                <span>Thông báo của tôi</span>
+                {unreadCount > 0 && (
+                  <span className="client-notice-badge">{unreadCount}</span>
+                )}
+              </button>
+
+              {noticeOpen && (
+                <div className="client-notice-dropdown">
+                  <div className="client-notice-dropdown-header">
+                    <strong>🔔 Thông báo phiếu thuê &amp; phiếu trả</strong>
+                    {user && unreadCount > 0 && (
+                      <button
+                        type="button"
+                        className="client-notice-mark-all"
+                        onClick={handleMarkAllRead}
+                      >
+                        Đánh dấu đã đọc
+                      </button>
+                    )}
+                  </div>
+
+                  {!user ? (
+                    <div className="client-notice-empty">
+                      <p>Đăng nhập để nhận thông báo phiếu thuê và phiếu trả trang phục.</p>
+                      <Link
+                        href="/login"
+                        className="client-notice-login-btn"
+                        onClick={() => setNoticeOpen(false)}
+                      >
+                        Đăng nhập ngay
+                      </Link>
+                    </div>
+                  ) : noticeLoading ? (
+                    <div className="client-notice-empty">Đang tải thông báo...</div>
+                  ) : notifications.length === 0 ? (
+                    <div className="client-notice-empty">
+                      Chưa có thông báo nào. Khi bạn đặt thuê hoặc hoàn tất trả đồ đúng hạn, phiếu thuê/trả sẽ hiển thị tại đây.
+                    </div>
+                  ) : (
+                    <div className="client-notice-list">
+                      {notifications.map((notice) => {
+                        const isReturn = notice.type === 'RETURN_SLIP' || notice.slipType === 'RETURN';
+                        const isPaymentSuccess = notice.type === 'PAYMENT_SUCCESS';
+                        return (
+                          <button
+                            key={notice._id}
+                            type="button"
+                            className={`client-notice-item ${notice.isRead ? '' : 'unread'}`}
+                            onClick={() => handleClickNotification(notice)}
+                          >
+                            <div className="client-notice-item-icon">
+                              {isPaymentSuccess ? '💳' : isReturn ? '✅' : '📄'}
+                            </div>
+                            <div className="client-notice-item-body">
+                              <div className="client-notice-item-title">
+                                {notice.title}
+                                {!notice.isRead && <span className="client-notice-dot" />}
+                              </div>
+                              <div className="client-notice-item-msg">{notice.message}</div>
+                              <div className="client-notice-item-meta">
+                                <span>{new Date(notice.createdAt).toLocaleString('vi-VN')}</span>
+                                {notice.slipCode && (
+                                  <span className="client-notice-slip-link">
+                                    Xem {isReturn ? 'phiếu trả' : 'phiếu thuê'} →
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -263,16 +453,21 @@ export default function Navbar() {
               )}
             </div>
 
-            <Link
-              href={user ? "/profile?tab=orders" : "/costumes"}
+            <button
+              type="button"
+              onClick={openCart}
               className="client-cart-box"
-              title={user ? "Đơn thuê trang phục của bạn" : "Bộ sưu tập trang phục"}
+              style={{ background: 'none', border: 'none', padding: 0 }}
+              title="Mở giỏ thuê nhiều trang phục"
             >
               <div className="client-cart-icon-wrap">
                 <span className="client-cart-icon">🛍️</span>
+                {cartCount > 0 && (
+                  <span className="client-cart-badge">{cartCount > 99 ? '99+' : cartCount}</span>
+                )}
               </div>
-              <span className="client-cart-text">{user ? 'Đơn thuê' : 'Giỏ hàng'}</span>
-            </Link>
+              <span className="client-cart-text">Giỏ thuê</span>
+            </button>
 
             {/* Nút bật tắt menu mobile */}
             <button
@@ -589,6 +784,10 @@ export default function Navbar() {
             </div>
           </div>
         </div>
+      )}
+
+      {activeSlip && (
+        <SlipModal slip={activeSlip} onClose={() => setActiveSlip(null)} />
       )}
     </>
   );

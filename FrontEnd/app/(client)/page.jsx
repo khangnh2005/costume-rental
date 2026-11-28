@@ -5,6 +5,7 @@ import '@/app/css/client/home.css';
 import HeroBanner from './components/HeroBanner';
 import CategorySection from './components/CategorySection';
 import FeaturedCostumes from './components/FeaturedCostumes';
+import TopRatedSection from './components/TopRatedSection';
 import RentalSteps from './components/RentalSteps';
 import ServiceHighlights from './components/ServiceHighlights';
 import CostumeDetailModal from './components/CostumeDetailModal';
@@ -59,6 +60,9 @@ export default function ClientHomePage() {
         categories={categories}
         onQuickView={(costume) => setQuickViewCostume(costume)}
       />
+
+      {/* 3b. Top đánh giá từ khách hàng */}
+      <TopRatedSection onQuickView={(costume) => setQuickViewCostume(costume)} />
 
       {/* 4. Quy trình thuê 4 bước */}
       <RentalSteps />

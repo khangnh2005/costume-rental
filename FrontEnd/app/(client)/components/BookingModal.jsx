@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import { apiPost } from '@/app/lib/api';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
+import SlipModal from './SlipModal';
+import BankTransferQrBox from './BankTransferQrBox';
 import '@/app/css/client/booking.css';
 
 export default function BookingModal({
@@ -38,6 +40,7 @@ export default function BookingModal({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [showSlipModal, setShowSlipModal] = useState(false);
 
   // Điền trước thông tin từ user
   useEffect(() => {
@@ -61,6 +64,25 @@ export default function BookingModal({
       }
     }
   }, [costume, selectedSize]);
+
+  // Tính tồn kho tối đa theo size đang chọn
+  const selectedSizeEntry = (costume?.sizes || []).find(
+    (s) => (s.title || s.sizeId) === chosenSize
+  );
+  const maxAvailableQty = !costume
+    ? 0
+    : costume.status !== 'active'
+    ? 0
+    : costume.sizes && costume.sizes.length > 0
+    ? Math.min(Number(costume.quantity) || 0, Number(selectedSizeEntry?.quantity) || 0)
+    : Number(costume.quantity) || 0;
+  const isOutOfStock = maxAvailableQty <= 0;
+
+  useEffect(() => {
+    if (maxAvailableQty > 0 && quantity > maxAvailableQty) {
+      setQuantity(maxAvailableQty);
+    }
+  }, [chosenSize, maxAvailableQty, quantity]);
 
   if (!isOpen || !costume) return null;
 
@@ -123,6 +145,10 @@ export default function BookingModal({
         {
           costumeId: costume._id,
           size: chosenSize || 'FreeSize',
+          sizeId:
+            (costume.sizes || []).find(
+              (s) => (s.title || s.sizeId) === chosenSize
+            )?.sizeId || '',
           quantity,
         },
       ],
@@ -137,6 +163,7 @@ export default function BookingModal({
 
       if (res && res.success) {
         setCreatedOrder(res.data);
+        window.dispatchEvent(new Event('hk-notifications-updated'));
       } else {
         setErrorMsg(res?.message || 'Không thể tạo đơn đặt thuê.');
       }
@@ -207,40 +234,53 @@ export default function BookingModal({
               Mã Đơn Thuê: <span>{createdOrder.orderCode}</span>
             </div>
 
-            {/* Thông tin chuyển khoản nếu chọn BANKING */}
-            {paymentMethod === 'BANKING' && (
+            {createdOrder.rentalSlip && (
               <div
                 style={{
                   background: '#eff6ff',
                   border: '1px solid #bfdbfe',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  textAlign: 'left',
-                  margin: '16px 0',
+                  borderRadius: '10px',
+                  padding: '10px 14px',
+                  marginTop: '10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
                   fontSize: '13.5px',
                 }}
               >
-                <div style={{ fontWeight: '700', color: '#1e40af', marginBottom: '8px' }}>
-                  💳 Thông Tin Chuyển Khoản Đặt Cọc / Thuê:
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '4px', color: '#1e293b' }}>
-                  <div>Ngân hàng: <strong>Vietcombank (VCB)</strong></div>
-                  <div>Số tài khoản: <strong>9954907714</strong></div>
-                  <div>Chủ tài khoản: <strong>NGUYEN HOANG KHANG</strong></div>
-                  <div>
-                    Số tiền cần thanh toán: <strong style={{ color: '#dc2626' }}>{formatPrice(createdOrder.pricing?.totalPayment)} đ</strong>
-                  </div>
-                  <div>
-                    Nội dung chuyển khoản: <strong style={{ color: '#2563eb' }}>{createdOrder.orderCode}</strong>
-                  </div>
-                </div>
+                <span>
+                  📄 Phiếu thuê đã lập: <strong style={{ color: '#1d4ed8' }}>{createdOrder.rentalSlip.slipCode}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSlipModal(true)}
+                  style={{
+                    background: '#2563eb',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '6px 12px',
+                    fontWeight: 700,
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Xem Phiếu Thuê
+                </button>
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '12px', marginTop: '24px' }}>
+            {/* Mã QR chuyển khoản VietQR nếu chọn BANKING */}
+            {paymentMethod === 'BANKING' && (
+              <BankTransferQrBox order={createdOrder} token={token} />
+            )}
+
+            <div className="booking-success-actions">
               <button
                 type="button"
-                className="booking-submit-btn"
+                className="booking-success-btn-primary"
                 onClick={() => {
                   onClose();
                   router.push('/profile?tab=orders');
@@ -250,16 +290,7 @@ export default function BookingModal({
               </button>
               <button
                 type="button"
-                style={{
-                  flex: 1,
-                  padding: '12px 18px',
-                  borderRadius: '10px',
-                  border: '1.5px solid #cbd5e1',
-                  background: '#ffffff',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  color: '#475569',
-                }}
+                className="booking-success-btn-secondary"
                 onClick={onClose}
               >
                 Tiếp Tục Xem Đồ
@@ -379,8 +410,16 @@ export default function BookingModal({
                   />
                   <button
                     type="button"
-                    style={{ padding: '8px 14px', border: 'none', background: '#f8fafc', cursor: 'pointer', fontSize: '16px' }}
-                    onClick={() => setQuantity(quantity + 1)}
+                    style={{
+                      padding: '8px 14px',
+                      border: 'none',
+                      background: '#f8fafc',
+                      cursor: quantity >= maxAvailableQty ? 'not-allowed' : 'pointer',
+                      fontSize: '16px',
+                      opacity: quantity >= maxAvailableQty ? 0.4 : 1,
+                    }}
+                    disabled={quantity >= maxAvailableQty}
+                    onClick={() => setQuantity(Math.min(maxAvailableQty, quantity + 1))}
                   >
                     +
                   </button>
@@ -580,13 +619,24 @@ export default function BookingModal({
             <button
               type="submit"
               className="booking-submit-btn"
-              disabled={loading}
+              disabled={loading || isOutOfStock}
             >
-              {loading ? '⏳ Đang Xử Lý Đơn Thuê...' : '✨ Xác Nhận Đặt Thuê Trang Phục'}
+              {isOutOfStock
+                ? '⚠️ Trang Phục Hiện Đã Hết Hàng'
+                : loading
+                ? '⏳ Đang Xử Lý Đơn Thuê...'
+                : '✨ Xác Nhận Đặt Thuê Trang Phục'}
             </button>
           </form>
         )}
       </div>
+
+      {showSlipModal && createdOrder?.rentalSlip && (
+        <SlipModal
+          slip={createdOrder.rentalSlip}
+          onClose={() => setShowSlipModal(false)}
+        />
+      )}
     </div>
   );
 }

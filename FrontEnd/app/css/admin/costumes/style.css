@@ -254,6 +254,16 @@
   color: #0d6efd;
 }
 
+.size-pill.size-pill-out {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.size-pill.size-pill-out strong {
+  color: #dc2626;
+}
+
 .card-actions-row {
   margin-top: auto;
   display: flex;

@@ -2,9 +2,21 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import BookingModal from './BookingModal';
+import { useCart } from '@/app/context/CartContext';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 
 export default function CostumeDetailModal({ costume, onClose }) {
+  const { addToCart } = useCart();
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [selectedSize, setSelectedSize] = useState(() => {
+    if (!costume?.sizes || costume.sizes.length === 0) return 'FreeSize';
+    const available = costume.sizes.find((s) => Number(s.quantity) > 0) || costume.sizes[0];
+    return available.title || available.sizeId;
+  });
+  const [cartQty, setCartQty] = useState(1);
+  const [addingToCart, setAddingToCart] = useState(false);
+
   if (!costume) return null;
 
   const {
@@ -20,9 +32,6 @@ export default function CostumeDetailModal({ costume, onClose }) {
     status = 'active',
     description = '',
   } = costume;
-
-  const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   const formatPrice = (val) => {
     return new Intl.NumberFormat('vi-VN').format(val || 0);
@@ -143,47 +152,104 @@ export default function CostumeDetailModal({ costume, onClose }) {
               )}
             </div>
 
-            {/* Sizes Table */}
+            {/* Sizes Table & Picker */}
             {sizes && sizes.length > 0 && (
-              <div style={{ marginBottom: '18px' }}>
-                <strong style={{ fontSize: '13px', color: '#1e293b' }}>
-                  Kích thước hiện có tại cửa hàng:
+              <div style={{ marginBottom: '16px' }}>
+                <strong style={{ fontSize: '13px', color: '#1e293b', display: 'block', marginBottom: '8px' }}>
+                  Chọn Size & Kiểm tra tồn kho:
                 </strong>
-                <table className="modal-sizes-table">
-                  <thead>
-                    <tr>
-                      <th>Size</th>
-                      <th>Số lượng còn</th>
-                      <th>Tình trạng</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sizes.map((s, idx) => (
-                      <tr key={idx}>
-                        <td><strong>{s.title || s.sizeId}</strong></td>
-                        <td>{s.quantity} bộ</td>
-                        <td>
-                          {s.quantity > 0 ? (
-                            <span style={{ color: '#059669', fontWeight: '600' }}>Sẵn sàng</span>
-                          ) : (
-                            <span style={{ color: '#dc2626' }}>Hết</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  {sizes.map((s, idx) => {
+                    const sTitle = s.title || s.sizeId;
+                    const isAvailable = Number(s.quantity) > 0;
+                    const isSelected = selectedSize === sTitle;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        disabled={!isAvailable}
+                        onClick={() => setSelectedSize(sTitle)}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '8px',
+                          border: isSelected ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                          background: isSelected ? '#eff6ff' : isAvailable ? '#ffffff' : '#f1f5f9',
+                          color: isSelected ? '#1e40af' : isAvailable ? '#1e293b' : '#94a3b8',
+                          fontWeight: 700,
+                          fontSize: '12.5px',
+                          cursor: isAvailable ? 'pointer' : 'not-allowed',
+                          textDecoration: isAvailable ? 'none' : 'line-through',
+                        }}
+                      >
+                        Size {sTitle} ({isAvailable ? s.quantity : 'Hết hàng'})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Quantity selector */}
+            {status === 'active' && quantity > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>Số lượng:</span>
+                <div className="cart-qty-stepper">
+                  <button
+                    type="button"
+                    onClick={() => setCartQty((q) => Math.max(1, q - 1))}
+                  >
+                    -
+                  </button>
+                  <span>{cartQty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setCartQty((q) => Math.min(quantity, q + 1))}
+                  >
+                    +
+                  </button>
+                </div>
               </div>
             )}
 
             {/* Actions */}
-            <div style={{ display: 'flex', gap: '10px', marginTop: 'auto' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: 'auto' }}>
+              <button
+                type="button"
+                disabled={status !== 'active' || quantity <= 0 || addingToCart}
+                style={{
+                  textAlign: 'center',
+                  flex: 1.2,
+                  padding: '12px',
+                  border: '1.5px solid #2563eb',
+                  cursor: status === 'active' && quantity > 0 ? 'pointer' : 'not-allowed',
+                  backgroundColor: '#eff6ff',
+                  color: '#1e40af',
+                  fontWeight: '800',
+                  borderRadius: '8px',
+                  opacity: status === 'active' && quantity > 0 ? 1 : 0.5,
+                }}
+                onClick={async () => {
+                  setAddingToCart(true);
+                  const matched = sizes.find(
+                    (s) => (s.title || s.sizeId) === selectedSize
+                  );
+                  await addToCart(costume, {
+                    size: selectedSize,
+                    sizeId: matched?.sizeId || '',
+                    quantity: cartQty,
+                  });
+                  setAddingToCart(false);
+                }}
+              >
+                {addingToCart ? '⏳ Đang thêm...' : '🛍️ Thêm Vào Giỏ'}
+              </button>
               <button
                 type="button"
                 className="btn-card-rent"
                 style={{
                   textAlign: 'center',
-                  flex: 1.2,
+                  flex: 1.1,
+                  justifyContent: 'center',
                   padding: '12px',
                   border: 'none',
                   cursor: 'pointer',
@@ -194,15 +260,15 @@ export default function CostumeDetailModal({ costume, onClose }) {
                 }}
                 onClick={() => setIsBookingOpen(true)}
               >
-                ⚡ Đặt Thuê Ngay
+                ⚡ Thuê Ngay
               </button>
               <Link
                 href={`/costumes/${slug || _id}`}
                 className="client-btn-login"
-                style={{ textAlign: 'center', flex: 1, padding: '12px' }}
+                style={{ textAlign: 'center', flex: 0.9, padding: '12px' }}
                 onClick={onClose}
               >
-                Chi Tiết Đầy Đủ 🔍
+                Chi Tiết 🔍
               </Link>
             </div>
           </div>
@@ -212,7 +278,7 @@ export default function CostumeDetailModal({ costume, onClose }) {
       {/* Booking Modal */}
       <BookingModal
         costume={costume}
-        selectedSize={sizes && sizes[0] ? (sizes[0].title || sizes[0].sizeId) : ''}
+        selectedSize={selectedSize}
         initialDays={1}
         isOpen={isBookingOpen}
         onClose={() => setIsBookingOpen(false)}

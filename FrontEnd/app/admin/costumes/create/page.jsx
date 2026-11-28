@@ -136,14 +136,15 @@ export default function CreateCostumePage() {
     }
 
     const sizesPayload = Object.keys(selectedSizes)
-      .filter((sId) => Number(selectedSizes[sId]) > 0)
+      .filter((sId) => selectedSizes[sId] !== '' && selectedSizes[sId] !== null && selectedSizes[sId] !== undefined && Number(selectedSizes[sId]) >= 0)
       .map((sId) => ({
         sizeId: sId,
         quantity: Number(selectedSizes[sId])
       }));
 
-    if (sizesPayload.length === 0) {
-      setErrorMessage('Vui lòng nhập số lượng cho ít nhất 1 kích cỡ');
+    const totalQuantity = sizesPayload.reduce((sum, item) => sum + item.quantity, 0);
+    if (sizesPayload.length === 0 || totalQuantity < 1) {
+      setErrorMessage('Vui lòng nhập số lượng cho ít nhất 1 kích cỡ (tổng số lượng >= 1)');
       return;
     }
 

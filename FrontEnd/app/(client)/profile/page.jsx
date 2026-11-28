@@ -4,7 +4,10 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import axios from 'axios';
 import { useAuth, apiGet, apiPut } from '@/app/context/AuthContext';
+import { getMyReviews } from '@/app/lib/api';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
+import SlipModal from '@/app/(client)/components/SlipModal';
+import BankTransferQrBox from '@/app/(client)/components/BankTransferQrBox';
 import '@/app/css/client/profile.css';
 
 const STATUS_LABELS = {
@@ -49,6 +52,8 @@ function ProfileContent() {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [activeSlip, setActiveSlip] = useState(null);
+  const [myReviews, setMyReviews] = useState([]);
   const [cancelLoadingId, setCancelLoadingId] = useState(null);
 
   // Cập nhật profileForm khi user được nạp
@@ -74,8 +79,21 @@ function ProfileContent() {
   useEffect(() => {
     if (activeTab === 'orders' && token) {
       fetchMyOrders(statusFilter);
+      fetchMyReviews();
     }
   }, [activeTab, token, statusFilter]);
+
+  const fetchMyReviews = async () => {
+    if (!token) return;
+    try {
+      const res = await getMyReviews(token);
+      if (res && res.success && Array.isArray(res.data)) {
+        setMyReviews(res.data);
+      }
+    } catch (err) {
+      console.error('Lỗi khi nạp đánh giá của tôi:', err);
+    }
+  };
 
   const fetchMyOrders = async (status) => {
     if (!token) return;
@@ -635,6 +653,45 @@ function ProfileContent() {
                           </div>
 
                           <div className="order-actions-group">
+                            {order.rentalSlip && (
+                              <button
+                                type="button"
+                                className="order-btn-view"
+                                style={{ background: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe' }}
+                                onClick={() => setActiveSlip(order.rentalSlip)}
+                              >
+                                📄 Phiếu Thuê
+                              </button>
+                            )}
+                            {order.returnSlip && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="order-btn-view"
+                                  style={{ background: '#ecfdf5', color: '#15803d', borderColor: '#a7f3d0' }}
+                                  onClick={() => setActiveSlip(order.returnSlip)}
+                                >
+                                  ✅ Phiếu Trả
+                                </button>
+                                <button
+                                  type="button"
+                                  className="order-btn-view"
+                                  style={{ background: '#fffbeb', color: '#b45309', borderColor: '#fde68a' }}
+                                  onClick={() => setActiveSlip(order.returnSlip)}
+                                >
+                                  {(order.items || []).length > 0 &&
+                                  (order.items || []).every((it) =>
+                                    myReviews.some(
+                                      (r) =>
+                                        String(r.orderId) === String(order._id) &&
+                                        String(r.costumeId) === String(it.costumeId)
+                                    )
+                                  )
+                                    ? '✓ Đã Đánh Giá'
+                                    : '⭐ Đánh Giá'}
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
                               className="order-btn-view"
@@ -811,6 +868,29 @@ function ProfileContent() {
               </div>
             </div>
 
+            {/* Mã QR chuyển khoản nếu đơn dùng BANKING và chưa hủy */}
+            {selectedOrder.payments?.[0]?.method === 'BANKING' &&
+              selectedOrder.orderStatus !== 'CANCELLED' && (
+                <BankTransferQrBox
+                  order={selectedOrder}
+                  token={token}
+                  onPaymentSuccess={() => {
+                    fetchMyOrders(statusFilter);
+                    setSelectedOrder((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            orderStatus:
+                              prev.orderStatus === 'PENDING'
+                                ? 'CONFIRMED'
+                                : prev.orderStatus,
+                          }
+                        : prev
+                    );
+                  }}
+                />
+              )}
+
             {/* Ghi chú */}
             {selectedOrder.notes && (
               <div style={{ fontSize: '13px', color: '#475569', marginBottom: '20px' }}>
@@ -819,7 +899,27 @@ function ProfileContent() {
             )}
 
             {/* Nút hành động */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+              {selectedOrder.rentalSlip && (
+                <button
+                  type="button"
+                  className="order-btn-view"
+                  style={{ padding: '10px 16px', background: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe' }}
+                  onClick={() => setActiveSlip(selectedOrder.rentalSlip)}
+                >
+                  📄 Xem Phiếu Thuê ({selectedOrder.rentalSlip.slipCode})
+                </button>
+              )}
+              {selectedOrder.returnSlip && (
+                <button
+                  type="button"
+                  className="order-btn-view"
+                  style={{ padding: '10px 16px', background: '#ecfdf5', color: '#15803d', borderColor: '#a7f3d0' }}
+                  onClick={() => setActiveSlip(selectedOrder.returnSlip)}
+                >
+                  ✅ Xem Phiếu Trả ({selectedOrder.returnSlip.slipCode})
+                </button>
+              )}
               {selectedOrder.orderStatus === 'PENDING' && (
                 <button
                   type="button"
@@ -840,6 +940,20 @@ function ProfileContent() {
             </div>
           </div>
         </div>
+      )}
+
+      {activeSlip && (
+        <SlipModal
+          slip={activeSlip}
+          onClose={() => setActiveSlip(null)}
+          token={token}
+          myReviews={myReviews}
+          onReviewSubmitted={(newReview) => {
+            if (newReview) {
+              setMyReviews((prev) => [newReview, ...prev]);
+            }
+          }}
+        />
       )}
     </div>
   );

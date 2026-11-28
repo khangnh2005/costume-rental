@@ -1,8 +1,10 @@
 import { Suspense } from 'react';
 import '@/app/css/client/client.css';
 import '@/app/css/client/costumes.css';
+import '@/app/css/client/cart.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import CartDrawer from './components/CartDrawer';
 
 export const metadata = {
   title: 'HK OUTFIT | Cho Thuê Trang Phục Biểu Diễn & Sự Kiện Cao Cấp',
@@ -18,6 +20,7 @@ export default function ClientLayout({ children }) {
       </Suspense>
       <main className="client-main-content">{children}</main>
       <Footer />
+      <CartDrawer />
     </div>
   );
 }

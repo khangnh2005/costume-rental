@@ -4,7 +4,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import '@/app/css/client/costumes.css';
 import CostumeCard from '../../components/CostumeCard';
+import CostumeDetailModal from '../../components/CostumeDetailModal';
 import BookingModal from '../../components/BookingModal';
+import CostumeReviewsSection from '../../components/CostumeReviewsSection';
+import StarRating from '../../components/StarRating';
+import { useCart } from '@/app/context/CartContext';
 import { getClientCostumeDetail } from '@/app/lib/api';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 
@@ -13,6 +17,7 @@ function CostumeDetailContent({ params }) {
   const resolvedParams = use(params);
   const slugCostume = resolvedParams?.slugCostume || resolvedParams?.id;
   const router = useRouter();
+  const { addToCart } = useCart();
 
   const [costume, setCostume] = useState(null);
   const [related, setRelated] = useState([]);
@@ -20,7 +25,10 @@ function CostumeDetailContent({ params }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
   const [rentalDays, setRentalDays] = useState(1);
+  const [cartQty, setCartQty] = useState(1);
+  const [addingToCart, setAddingToCart] = useState(false);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [quickViewCostume, setQuickViewCostume] = useState(null);
 
   useEffect(() => {
     const fetchDetail = async () => {
@@ -232,9 +240,22 @@ function CostumeDetailContent({ params }) {
             )}
           </div>
 
-          <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', margin: '0 0 12px 0' }}>
+          <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', margin: '0 0 10px 0' }}>
             {title}
           </h1>
+
+          {/* Rating summary */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+            <StarRating value={costume.ratingCount > 0 ? costume.averageRating : 0} readOnly size={17} />
+            <a
+              href="#costume-reviews"
+              style={{ fontSize: '13.5px', color: '#475569', fontWeight: 600, textDecoration: 'none' }}
+            >
+              {costume.ratingCount > 0
+                ? `${Number(costume.averageRating || 0).toFixed(1)} / 5 (${costume.ratingCount} đánh giá)`
+                : 'Chưa có đánh giá'}
+            </a>
+          </div>
 
           {color && (
             <div style={{ fontSize: '14px', color: '#475569', marginBottom: '16px' }}>
@@ -296,7 +317,7 @@ function CostumeDetailContent({ params }) {
                       }}
                       onClick={() => setSelectedSize(sTitle)}
                     >
-                      Size {sTitle} ({s.quantity})
+                      Size {sTitle} ({isAvailable ? s.quantity : 'Hết hàng'})
                     </button>
                   );
                 })}
@@ -304,48 +325,111 @@ function CostumeDetailContent({ params }) {
             </div>
           )}
 
-          {/* Rental Duration Calculator */}
-          <div style={{ marginBottom: '24px' }}>
-            <div style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b', marginBottom: '10px' }}>
-              Số ngày dự kiến thuê:
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
+          {/* Quantity & Rental Duration Calculator */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', marginBottom: '24px' }}>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b', marginBottom: '10px' }}>
+                Số lượng bộ thuê:
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden', width: 'fit-content' }}>
                 <button
                   type="button"
                   style={{ padding: '8px 14px', border: 'none', background: '#f8fafc', cursor: 'pointer', fontSize: '16px' }}
-                  onClick={() => setRentalDays(Math.max(1, rentalDays - 1))}
+                  onClick={() => setCartQty(Math.max(1, cartQty - 1))}
                 >
                   -
                 </button>
-                <span style={{ padding: '8px 16px', fontWeight: '700', minWidth: '40px', textAlign: 'center' }}>
-                  {rentalDays} ngày
+                <span style={{ padding: '8px 16px', fontWeight: '700', minWidth: '36px', textAlign: 'center' }}>
+                  {cartQty} bộ
                 </span>
                 <button
                   type="button"
                   style={{ padding: '8px 14px', border: 'none', background: '#f8fafc', cursor: 'pointer', fontSize: '16px' }}
-                  onClick={() => setRentalDays(rentalDays + 1)}
+                  onClick={() => setCartQty(Math.min(Math.max(1, quantity), cartQty + 1))}
                 >
                   +
                 </button>
               </div>
+            </div>
 
-              <div style={{ fontSize: '14px', color: '#475569' }}>
-                Tổng tạm tính: <strong style={{ color: '#dc2626', fontSize: '18px' }}>{formatPrice(totalPrice)} đ</strong>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b', marginBottom: '10px' }}>
+                Số ngày dự kiến thuê:
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
+                  <button
+                    type="button"
+                    style={{ padding: '8px 14px', border: 'none', background: '#f8fafc', cursor: 'pointer', fontSize: '16px' }}
+                    onClick={() => setRentalDays(Math.max(1, rentalDays - 1))}
+                  >
+                    -
+                  </button>
+                  <span style={{ padding: '8px 16px', fontWeight: '700', minWidth: '40px', textAlign: 'center' }}>
+                    {rentalDays} ngày
+                  </span>
+                  <button
+                    type="button"
+                    style={{ padding: '8px 14px', border: 'none', background: '#f8fafc', cursor: 'pointer', fontSize: '16px' }}
+                    onClick={() => setRentalDays(rentalDays + 1)}
+                  >
+                    +
+                  </button>
+                </div>
+
+                <div style={{ fontSize: '14px', color: '#475569' }}>
+                  Tổng tạm tính: <strong style={{ color: '#dc2626', fontSize: '18px' }}>{formatPrice(totalPrice * cartQty)} đ</strong>
+                </div>
               </div>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: 'auto' }}>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: 'auto' }}>
+            <button
+              type="button"
+              disabled={!isInStock || addingToCart}
+              style={{
+                padding: '14px 22px',
+                fontSize: '15px',
+                flex: 1.4,
+                minWidth: '180px',
+                justifyContent: 'center',
+                border: '2px solid #2563eb',
+                cursor: isInStock ? 'pointer' : 'not-allowed',
+                backgroundColor: '#eff6ff',
+                color: '#1e40af',
+                fontWeight: '800',
+                borderRadius: '10px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                opacity: isInStock ? 1 : 0.5,
+              }}
+              onClick={async () => {
+                setAddingToCart(true);
+                const matched = sizes.find(
+                  (s) => (s.title || s.sizeId) === selectedSize
+                );
+                await addToCart(costume, {
+                  size: selectedSize || 'FreeSize',
+                  sizeId: matched?.sizeId || '',
+                  quantity: cartQty,
+                });
+                setAddingToCart(false);
+              }}
+            >
+              <span>🛍️</span> {addingToCart ? 'Đang Thêm...' : 'Thêm Vào Giỏ Thuê'}
+            </button>
+
             <button
               type="button"
               className="btn-card-rent"
               style={{
-                padding: '14px 28px',
-                fontSize: '16px',
-                flex: 2,
-                minWidth: '220px',
+                padding: '14px 24px',
+                fontSize: '15px',
+                flex: 1.5,
+                minWidth: '200px',
                 textAlign: 'center',
                 justifyContent: 'center',
                 border: 'none',
@@ -361,14 +445,14 @@ function CostumeDetailContent({ params }) {
               }}
               onClick={() => setIsBookingModalOpen(true)}
             >
-              <span>⚡</span> Đặt Thuê Trang Phục Online
+              <span>⚡</span> Đặt Thuê Ngay
             </button>
 
             <a
               href="tel:0954907714"
               className="client-btn-login"
               style={{
-                padding: '14px 20px',
+                padding: '14px 18px',
                 fontSize: '14px',
                 textAlign: 'center',
                 justifyContent: 'center',
@@ -378,7 +462,7 @@ function CostumeDetailContent({ params }) {
                 textDecoration: 'none',
               }}
             >
-              📞 Hotline Giữ Đồ
+              📞 Hotline
             </a>
           </div>
         </div>
@@ -429,6 +513,9 @@ function CostumeDetailContent({ params }) {
         </div>
       </div>
 
+      {/* Customer Reviews Section */}
+      <CostumeReviewsSection costumeId={costume._id} />
+
       {/* Related Costumes */}
       {related && related.length > 0 && (
         <div>
@@ -437,10 +524,21 @@ function CostumeDetailContent({ params }) {
           </h3>
           <div className="costumes-grid">
             {related.map((item) => (
-              <CostumeCard key={item._id} costume={item} />
+              <CostumeCard
+                key={item._id}
+                costume={item}
+                onQuickView={(c) => setQuickViewCostume(c)}
+              />
             ))}
           </div>
         </div>
+      )}
+
+      {quickViewCostume && (
+        <CostumeDetailModal
+          costume={quickViewCostume}
+          onClose={() => setQuickViewCostume(null)}
+        />
       )}
     </div>
   );

@@ -150,6 +150,12 @@
   font-size: 12px;
 }
 
+.size-pill.size-pill-out {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
 .costume-detail-actions {
   display: flex;
   justify-content: flex-end;

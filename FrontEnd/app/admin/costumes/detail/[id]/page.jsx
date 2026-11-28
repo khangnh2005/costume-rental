@@ -134,8 +134,11 @@ export default function CostumeDetailPage() {
                 <div className="size-pills-wrap">
                   {costume.sizes && costume.sizes.length > 0 ? (
                     costume.sizes.map((s, idx) => (
-                      <span key={idx} className="size-pill">
-                        <strong>{s.title}</strong>: {s.quantity}
+                      <span
+                        key={idx}
+                        className={`size-pill ${Number(s.quantity) <= 0 ? 'size-pill-out' : ''}`}
+                      >
+                        <strong>{s.title}</strong>: {s.quantity} {Number(s.quantity) <= 0 ? '(Hết)' : ''}
                       </span>
                     ))
                   ) : (

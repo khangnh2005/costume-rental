@@ -104,9 +104,9 @@ module.exports.createPost = async (req, res) => {
         const validSizes = parsedSizes
             .map(s => ({
                 sizeId: s.sizeId ? s.sizeId.toString().trim() : '',
-                quantity: Number(s.quantity) || 0
+                quantity: Math.max(0, Number(s.quantity) || 0)
             }))
-            .filter(s => s.sizeId && s.quantity > 0);
+            .filter(s => s.sizeId && s.quantity >= 0);
 
         const totalQuantity = validSizes.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -252,9 +252,9 @@ module.exports.editPatch = async (req, res) => {
         const validSizes = parsedSizes
             .map(s => ({
                 sizeId: s.sizeId ? s.sizeId.toString().trim() : '',
-                quantity: Number(s.quantity) || 0
+                quantity: Math.max(0, Number(s.quantity) || 0)
             }))
-            .filter(s => s.sizeId && s.quantity > 0);
+            .filter(s => s.sizeId && s.quantity >= 0);
 
         const totalQuantity = validSizes.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -293,6 +293,11 @@ module.exports.editPatch = async (req, res) => {
 
         if (finalImages.length > 0) {
             updateData.images = finalImages;
+        }
+
+        const existingCostume = await Costume.findOne({ _id: id, deleted: false }).lean();
+        if (existingCostume && existingCostume.status === 'out_of_stock' && totalQuantity > 0) {
+            updateData.status = 'active';
         }
 
         await Costume.updateOne({ _id: id }, updateData);

@@ -141,7 +141,11 @@ export default function CostumeListPage() {
                     <div className="sizes-badge-group">
                       {item.sizes && item.sizes.length > 0 ? (
                         item.sizes.map((s, idx) => (
-                          <span key={idx} className="size-pill">
+                          <span
+                            key={idx}
+                            className={`size-pill ${Number(s.quantity) <= 0 ? 'size-pill-out' : ''}`}
+                            title={Number(s.quantity) <= 0 ? 'Hết hàng' : `Còn ${s.quantity} bộ`}
+                          >
                             {s.title}: <strong>{s.quantity}</strong>
                           </span>
                         ))
@@ -225,7 +229,11 @@ export default function CostumeListPage() {
                       <div className="sizes-badge-group">
                         {item.sizes && item.sizes.length > 0
                           ? item.sizes.map((s, idx) => (
-                              <span key={idx} className="size-pill">
+                              <span
+                                key={idx}
+                                className={`size-pill ${Number(s.quantity) <= 0 ? 'size-pill-out' : ''}`}
+                                title={Number(s.quantity) <= 0 ? 'Hết hàng' : `Còn ${s.quantity} bộ`}
+                              >
                                 {s.title}: <strong>{s.quantity}</strong>
                               </span>
                             ))

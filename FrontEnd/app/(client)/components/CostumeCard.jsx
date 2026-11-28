@@ -1,8 +1,13 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
+import { useCart } from '@/app/context/CartContext';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 
 export default function CostumeCard({ costume, onQuickView }) {
+  const { addToCart, cartItems } = useCart();
+  const [adding, setAdding] = useState(false);
+
   if (!costume) return null;
 
   const {
@@ -17,12 +22,15 @@ export default function CostumeCard({ costume, onQuickView }) {
     dailyRentalPrice = 0,
     quantity = 0,
     status = 'active',
+    averageRating = 0,
+    ratingCount = 0,
   } = costume;
 
   const costumeDetailHref = `/costumes/${slug || _id}`;
   const displayImage = images && images.length > 0 ? images[0] : null;
   const optimizedImage = displayImage ? getOptimizedImageUrl(displayImage, { width: 500 }) : null;
   const isInStock = status === 'active' && quantity > 0;
+  const isInCart = cartItems.some((item) => String(item.costumeId) === String(_id));
 
   const formatPrice = (val) => {
     return new Intl.NumberFormat('vi-VN').format(val || 0);
@@ -98,6 +106,26 @@ export default function CostumeCard({ costume, onQuickView }) {
           </Link>
         </h3>
 
+        {ratingCount > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12.5px',
+              marginBottom: '6px',
+              color: '#b45309',
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ color: '#f59e0b' }}>★</span>
+            <span>{Number(averageRating || 0).toFixed(1)}</span>
+            <span style={{ color: '#64748b', fontWeight: 500 }}>
+              ({ratingCount} đánh giá)
+            </span>
+          </div>
+        )}
+
         {/* Color and Meta */}
         <div className="card-meta-row">
           {color ? (
@@ -148,15 +176,36 @@ export default function CostumeCard({ costume, onQuickView }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn-card-rent"
-            onClick={() => onQuickView && onQuickView(costume)}
-            title="Thuê hoặc xem chi tiết"
-          >
-            Thuê ngay
-            <span className="btn-arrow">→</span>
-          </button>
+          <div className="card-actions-group">
+            <button
+              type="button"
+              className={`btn-card-add-cart ${isInCart ? 'in-cart' : ''}`}
+              disabled={!isInStock || adding}
+              onClick={async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setAdding(true);
+                await addToCart(costume, { quantity: 1 });
+                setAdding(false);
+              }}
+              title={
+                isInCart
+                  ? 'Trang phục đã có trong giỏ — bấm vào giỏ để chỉnh size/số lượng'
+                  : 'Thêm nhanh vào giỏ thuê nhiều sản phẩm'
+              }
+            >
+              {adding ? 'Đang thêm...' : isInCart ? '✓ Đã trong giỏ' : 'Thêm vào giỏ'}
+            </button>
+            <button
+              type="button"
+              className="btn-card-rent"
+              onClick={() => onQuickView && onQuickView(costume)}
+              title="Thuê hoặc xem chi tiết"
+            >
+              Thuê ngay
+              <span className="btn-arrow">→</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

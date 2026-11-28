@@ -186,7 +186,7 @@ export default function EditCostumePage() {
     }
 
     const formattedSizes = Object.entries(sizeQuantities)
-      .filter(([_, qty]) => Number(qty) > 0)
+      .filter(([_, qty]) => qty !== '' && qty !== null && qty !== undefined && Number(qty) >= 0)
       .map(([sizeId, quantity]) => ({
         sizeId,
         quantity: Number(quantity)

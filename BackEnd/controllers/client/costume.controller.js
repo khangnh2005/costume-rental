@@ -33,7 +33,7 @@ module.exports.index = async (req, res) => {
 
     const find = {
       deleted: false,
-      status: 'active',
+      status: { $in: ['active', 'out_of_stock'] },
     };
 
     if (search && search.trim()) {

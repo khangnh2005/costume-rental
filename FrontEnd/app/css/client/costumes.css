@@ -710,10 +710,11 @@
 }
 
 .card-size-pill.unavailable {
-  opacity: 0.35;
+  opacity: 0.65;
   text-decoration: line-through;
-  background: #f8fafc;
-  color: #94a3b8;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
 }
 
 .card-size-free {
@@ -731,9 +732,9 @@
   padding-top: 14px;
   border-top: 1px dashed #e2e8f0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
 }
 
 .card-price-block {
@@ -813,7 +814,13 @@
 
 .costumes-list .costume-client-card {
   flex-direction: row;
-  height: 220px;
+  min-height: 220px;
+}
+
+.costumes-list .card-footer-box {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .costumes-list .card-image-box {

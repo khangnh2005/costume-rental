@@ -1,6 +1,5 @@
-import Link from 'next/link';
-// Kiểm tra đúng đường dẫn đến file CSS layout bạn vừa gửi ở trên:
-import '../css/admin/admin.css'; 
+import '../css/admin/admin.css';
+import AdminSidebar from './components/adminSidebar';
 
 export default function AdminLayout({ children }) {
   return (
@@ -16,25 +15,7 @@ export default function AdminLayout({ children }) {
 
       {/* Body */}
       <div className="admin-body">
-        <aside className="admin-sidebar">
-          <ul className="sidebar-menu">
-            <li>
-              <Link href="/admin" className="sidebar-link">
-                Tổng quan
-              </Link>
-            </li>
-            <li>
-              <Link href="/admin/categories" className="sidebar-link">
-                Quản lý danh mục
-              </Link>
-            </li>
-            <li>
-              <Link href="/admin/costumes" className="sidebar-link">
-                Quản lý trang phục
-              </Link>
-            </li>
-          </ul>
-        </aside>
+        <AdminSidebar />
 
         {/* Nội dung trang */}
         <main className="admin-main">

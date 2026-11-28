@@ -36,6 +36,24 @@ export async function apiPut(path, body, headers = {}) {
 }
 
 /**
+ * Gọi PATCH API chuẩn hóa
+ */
+export async function apiPatch(path, body = {}, headers = {}) {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const res = await axios.patch(url, body, { headers });
+  return res.data;
+}
+
+/**
+ * Gọi DELETE API chuẩn hóa
+ */
+export async function apiDelete(path, headers = {}, data = undefined) {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const res = await axios.delete(url, { headers, data });
+  return res.data;
+}
+
+/**
  * Lấy danh sách danh mục (có bộ nhớ đệm client, deduplication request)
  * Nếu 2 component cùng gọi đồng thời, chỉ phát ra 1 request duy nhất!
  */
@@ -88,4 +106,38 @@ export async function getClientCostumeDetail(idOrSlug) {
  */
 export async function getClientCategoryDetail(slug) {
   return await apiGet(`/client/categories/${slug}`);
+}
+
+/**
+ * Lấy đánh giá của 1 trang phục
+ */
+export async function getCostumeReviews(costumeId) {
+  return await apiGet(`/client/reviews/costume/${costumeId}`);
+}
+
+/**
+ * Lấy danh sách trang phục & đánh giá nổi bật (Top đánh giá)
+ */
+export async function getTopReviews(limitCostumes = 4, limitReviews = 6) {
+  return await apiGet(
+    `/client/reviews/top?limitCostumes=${limitCostumes}&limitReviews=${limitReviews}`
+  );
+}
+
+/**
+ * Lấy danh sách đánh giá của người dùng hiện tại
+ */
+export async function getMyReviews(token) {
+  return await apiGet('/client/reviews/my-reviews', {
+    Authorization: `Bearer ${token}`,
+  });
+}
+
+/**
+ * Gửi đánh giá 1-5 sao cho trang phục sau khi nhận phiếu trả
+ */
+export async function submitReview(payload, token) {
+  return await apiPost('/client/reviews', payload, {
+    Authorization: `Bearer ${token}`,
+  });
 }
