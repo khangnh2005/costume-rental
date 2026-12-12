@@ -1,16 +1,18 @@
+const dotenv = require('dotenv');
+
+// Đọc file .env trước khi nạp các route và helper để đảm bảo biến môi trường sẵn sàng
+dotenv.config();
+
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
-const dotenv = require('dotenv');
 const database = require('./config/database');
 const adminRoutes = require('./routes/admin/index.route');
 const clientRoutes = require('./routes/client/index.route');
+const { startSepayBackgroundSync } = require('./helpers/sepayService');
 
 const app = express();
 const port = process.env.PORT || 5000;
-
-// Đọc file .env
-dotenv.config();
 
 // Kết nối database
 database.connect();
@@ -27,4 +29,5 @@ clientRoutes(app);
 
 app.listen(port, () => {
   console.log(`Server đang chạy tại: http://localhost:${port}`);
+  startSepayBackgroundSync();
 });

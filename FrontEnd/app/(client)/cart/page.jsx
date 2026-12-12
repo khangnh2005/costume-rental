@@ -7,7 +7,7 @@ import { useCart } from '@/app/context/CartContext';
 import { apiPost } from '@/app/lib/api';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 import SlipModal from '@/app/(client)/components/SlipModal';
-import BankTransferQrBox from '@/app/(client)/components/BankTransferQrBox';
+import BankTransferQrBox, { applyPaymentSuccessToOrder } from '@/app/(client)/components/BankTransferQrBox';
 import '@/app/css/client/booking.css';
 
 const itemKey = (item) => `${item.costumeId}::${(item.size || 'FreeSize').toLowerCase()}`;
@@ -312,7 +312,13 @@ export default function CartCheckoutPage() {
             </div>
 
             {paymentMethod === 'BANKING' && (
-              <BankTransferQrBox order={createdOrder} token={token} />
+              <BankTransferQrBox
+                order={createdOrder}
+                token={token}
+                onPaymentSuccess={(data) => {
+                  setCreatedOrder((prev) => applyPaymentSuccessToOrder(prev, data));
+                }}
+              />
             )}
 
             <div style={{ display: 'flex', gap: '12px', marginTop: '24px', flexWrap: 'wrap' }}>
@@ -813,7 +819,7 @@ export default function CartCheckoutPage() {
                 />
                 <div>
                   <div className="booking-method-title">🏦 Chuyển khoản</div>
-                  <div className="booking-method-desc">Vietcombank online</div>
+                  <div className="booking-method-desc">Sacombank online</div>
                 </div>
               </label>
             </div>

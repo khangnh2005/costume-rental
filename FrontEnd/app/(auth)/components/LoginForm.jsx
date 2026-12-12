@@ -195,7 +195,7 @@ export default function LoginForm() {
             <span>Ghi nhớ đăng nhập</span>
           </label>
 
-          <Link href="/register" className="forgot-password-link">
+          <Link href="/forgot-password" className="forgot-password-link">
             Quên mật khẩu?
           </Link>
         </div>

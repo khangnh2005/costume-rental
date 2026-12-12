@@ -6,7 +6,7 @@ import { useAuth } from '@/app/context/AuthContext';
 import { apiPost } from '@/app/lib/api';
 import { getOptimizedImageUrl } from '@/app/lib/imageOptimizer';
 import SlipModal from './SlipModal';
-import BankTransferQrBox from './BankTransferQrBox';
+import BankTransferQrBox, { applyPaymentSuccessToOrder } from './BankTransferQrBox';
 import '@/app/css/client/booking.css';
 
 export default function BookingModal({
@@ -274,7 +274,13 @@ export default function BookingModal({
 
             {/* Mã QR chuyển khoản VietQR nếu chọn BANKING */}
             {paymentMethod === 'BANKING' && (
-              <BankTransferQrBox order={createdOrder} token={token} />
+              <BankTransferQrBox
+                order={createdOrder}
+                token={token}
+                onPaymentSuccess={(data) => {
+                  setCreatedOrder((prev) => applyPaymentSuccessToOrder(prev, data));
+                }}
+              />
             )}
 
             <div className="booking-success-actions">
@@ -574,7 +580,7 @@ export default function BookingModal({
                   onChange={() => setPaymentMethod('BANKING')}
                 />
                 <div>
-                  <div className="booking-method-title">🏦 Chuyển khoản Vietcombank</div>
+                  <div className="booking-method-title">🏦 Chuyển khoản Sacombank</div>
                   <div className="booking-method-desc">Quét mã QR / Chuyển khoản online</div>
                 </div>
               </label>

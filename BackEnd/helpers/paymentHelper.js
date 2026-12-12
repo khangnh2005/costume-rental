@@ -1,36 +1,66 @@
 const Notification = require('../models/client/notification.model');
+const RentalOrder = require('../models/client/order.model');
 
-const BANK_CONFIG = {
-  bankId: process.env.BANK_ID || 'VCB',
-  bankBin: process.env.BANK_BIN || '970436',
-  bankName: process.env.BANK_NAME || 'Vietcombank (VCB)',
-  accountNo: process.env.BANK_ACCOUNT_NO || '1032879660',
-  accountName: process.env.BANK_ACCOUNT_NAME || 'NGUYEN HOANG KHANG',
-};
+/**
+ * Đọc cấu hình ngân hàng động từ biến môi trường (fallback sang tài khoản mặc định)
+ */
+function getBankConfig() {
+  return {
+    bankId: process.env.BANK_ID || 'STB',
+    bankBin: process.env.BANK_BIN || '970403',
+    bankName: process.env.BANK_NAME || 'Sacombank (STB)',
+    accountNo: process.env.BANK_ACCOUNT_NO || '0795194615',
+    accountName: process.env.BANK_ACCOUNT_NAME || 'NGUYEN HOANG KHANG',
+  };
+}
 
-const QR_EXPIRY_MINUTES = Math.max(1, Number(process.env.QR_EXPIRY_MINUTES) || 10);
+/**
+ * Đọc số phút hiệu lực của mã QR từ biến môi trường
+ */
+function getQrExpiryMinutes() {
+  return Math.max(1, Number(process.env.QR_EXPIRY_MINUTES) || 10);
+}
+
+const BANK_CONFIG = getBankConfig();
+const QR_EXPIRY_MINUTES = getQrExpiryMinutes();
 
 function getQrExpiryDate(fromDate = new Date()) {
-  return new Date(fromDate.getTime() + QR_EXPIRY_MINUTES * 60 * 1000);
+  return new Date(fromDate.getTime() + getQrExpiryMinutes() * 60 * 1000);
+}
+
+/**
+ * Trích xuất mã đơn thuê (VD: THUE-20261212-6649) từ nội dung chuyển khoản ngân hàng
+ * Hỗ trợ các biến thể mất dấu '-', thay bằng khoảng trắng hoặc dấu '.' từ app ngân hàng
+ */
+function extractOrderCodeFromText(text) {
+  if (!text) return '';
+  const match = String(text).match(/THUE[\s._-]*(\d{8})[\s._-]*(\d{4})/i);
+  if (match) {
+    return `THUE-${match[1]}-${match[2]}`;
+  }
+  return '';
 }
 
 /**
  * Tạo URL ảnh VietQR với đúng số tiền, số tài khoản và nội dung chuyển khoản
  */
 function buildVietQrUrl(amount, transferContent) {
+  const bankConfig = getBankConfig();
   const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
   const params = new URLSearchParams({
     amount: String(safeAmount),
     addInfo: transferContent || '',
-    accountName: BANK_CONFIG.accountName,
+    accountName: bankConfig.accountName,
   });
-  return `https://img.vietqr.io/image/${BANK_CONFIG.bankId}-${BANK_CONFIG.accountNo}-compact2.png?${params.toString()}`;
+  return `https://img.vietqr.io/image/${bankConfig.bankId}-${bankConfig.accountNo}-compact2.png?${params.toString()}`;
 }
 
 /**
  * Tạo dữ liệu QR thanh toán chuẩn hóa trả về cho client
  */
 function buildPaymentQrInfo(order) {
+  const bankConfig = getBankConfig();
+  const qrExpiryMinutes = getQrExpiryMinutes();
   const primaryPayment = Array.isArray(order?.payments) ? order.payments[0] : null;
   if (!primaryPayment || primaryPayment.method !== 'BANKING') {
     return null;
@@ -48,15 +78,15 @@ function buildPaymentQrInfo(order) {
     new Date(expiresAt).getTime() <= Date.now();
 
   return {
-    bankId: BANK_CONFIG.bankId,
-    bankBin: BANK_CONFIG.bankBin,
-    bankName: BANK_CONFIG.bankName,
-    accountNo: BANK_CONFIG.accountNo,
-    accountName: BANK_CONFIG.accountName,
+    bankId: bankConfig.bankId,
+    bankBin: bankConfig.bankBin,
+    bankName: bankConfig.bankName,
+    accountNo: bankConfig.accountNo,
+    accountName: bankConfig.accountName,
     amount,
     transferContent,
     qrUrl: buildVietQrUrl(amount, transferContent),
-    expiryMinutes: QR_EXPIRY_MINUTES,
+    expiryMinutes: qrExpiryMinutes,
     expiresAt,
     isExpired,
     paymentStatus: primaryPayment.status || 'PENDING',
@@ -66,28 +96,56 @@ function buildPaymentQrInfo(order) {
 }
 
 /**
- * Đánh dấu đơn hàng đã thanh toán thành công (idempotent) và tạo thông báo cho khách hàng
+ * Đánh dấu đơn hàng đã thanh toán thành công (nguyên tử, idempotent) và tạo thông báo cho khách hàng
  */
 async function markOrderPaymentPaid(order, { paymentId = null, transactionCode = '', source = 'WEBHOOK' } = {}) {
   if (!order) {
     return { alreadyPaid: false, order: null };
   }
 
+  const paidAt = new Date();
+  const cleanCode = transactionCode ? String(transactionCode).trim() : '';
+
+  // Trường hợp hiếm gặp đơn chưa có mảng payments: khởi tạo rồi lưu trực tiếp
   if (!Array.isArray(order.payments) || order.payments.length === 0) {
     order.payments = [
       {
         type: 'DEPOSIT_AND_RENTAL',
         amount: order.pricing?.totalPayment || 0,
         method: 'BANKING',
-        status: 'PENDING',
-        transactionCode: '',
-        paidAt: new Date(),
+        status: 'PAID',
+        transactionCode: cleanCode,
+        paidAt,
       },
     ];
+    if (order.orderStatus === 'PENDING') {
+      order.orderStatus = 'CONFIRMED';
+    }
+    await order.save();
+
+    const targetPayment = order.payments[0];
+    const amountText = new Intl.NumberFormat('vi-VN').format(
+      targetPayment.amount || order.pricing?.totalPayment || 0
+    );
+    if (order.userId) {
+      await Notification.create({
+        userId: order.userId,
+        type: 'PAYMENT_SUCCESS',
+        title: `Thanh toán đơn ${order.orderCode} thành công`,
+        message: `Hệ thống đã nhận ${amountText}đ chuyển khoản cho đơn thuê #${order.orderCode}${
+          targetPayment.transactionCode ? ` (Mã GD: ${targetPayment.transactionCode})` : ''
+        }. Đơn hàng của bạn đã được xác nhận!`,
+        orderId: order._id,
+        orderCode: order.orderCode,
+      });
+    }
+    return { alreadyPaid: false, order, source };
   }
 
   const targetPayment = paymentId
-    ? order.payments.id(paymentId) || order.payments[0]
+    ? (typeof order.payments.id === 'function'
+        ? order.payments.id(paymentId)
+        : order.payments.find((p) => String(p._id) === String(paymentId))) || order.payments[0]
     : order.payments[0];
 
   if (!targetPayment) {
@@ -98,43 +156,78 @@ async function markOrderPaymentPaid(order, { paymentId = null, transactionCode =
     return { alreadyPaid: true, order };
   }
 
-  targetPayment.status = 'PAID';
-  targetPayment.paidAt = new Date();
-  if (transactionCode) {
-    targetPayment.transactionCode = String(transactionCode).trim();
+  const setFields = {
+    'payments.$.status': 'PAID',
+    'payments.$.paidAt': paidAt,
+    'payments.$.amount': targetPayment.amount,
+    'payments.$.method': targetPayment.method,
+  };
+  if (cleanCode) {
+    setFields['payments.$.transactionCode'] = cleanCode;
+  }
+  if (order.orderStatus === 'PENDING') {
+    setFields.orderStatus = 'CONFIRMED';
   }
 
+  // Cập nhật nguyên tử trên DB để tránh trùng thông báo khi Webhook và SePay Sync chạy cùng lúc
+  const updated = await RentalOrder.findOneAndUpdate(
+    {
+      _id: order._id,
+      deleted: false,
+      payments: {
+        $elemMatch: {
+          _id: targetPayment._id,
+          status: { $ne: 'PAID' },
+        },
+      },
+    },
+    { $set: setFields },
+    { new: true }
+  );
+
+  if (!updated) {
+    return { alreadyPaid: true, order };
+  }
+
+  // Đồng bộ lại object trong bộ nhớ phòng trường hợp caller (như admin controller) gọi order.save() ngay sau đó
+  targetPayment.status = 'PAID';
+  targetPayment.paidAt = paidAt;
+  if (cleanCode) {
+    targetPayment.transactionCode = cleanCode;
+  }
   if (order.orderStatus === 'PENDING') {
     order.orderStatus = 'CONFIRMED';
   }
 
-  await order.save();
-
   const amountText = new Intl.NumberFormat('vi-VN').format(
-    targetPayment.amount || order.pricing?.totalPayment || 0
+    targetPayment.amount || updated.pricing?.totalPayment || 0
   );
   const methodText = targetPayment.method === 'CASH' ? 'tiền mặt' : 'chuyển khoản';
+  const effectiveCode = cleanCode || targetPayment.transactionCode || '';
 
-  if (order.userId) {
+  if (updated.userId) {
     await Notification.create({
-      userId: order.userId,
+      userId: updated.userId,
       type: 'PAYMENT_SUCCESS',
-      title: `Thanh toán đơn ${order.orderCode} thành công`,
-      message: `Hệ thống đã nhận ${amountText}đ ${methodText} cho đơn thuê #${order.orderCode}${
-        targetPayment.transactionCode ? ` (Mã GD: ${targetPayment.transactionCode})` : ''
+      title: `Thanh toán đơn ${updated.orderCode} thành công`,
+      message: `Hệ thống đã nhận ${amountText}đ ${methodText} cho đơn thuê #${updated.orderCode}${
+        effectiveCode ? ` (Mã GD: ${effectiveCode})` : ''
       }. Đơn hàng của bạn đã được xác nhận!`,
-      orderId: order._id,
-      orderCode: order.orderCode,
+      orderId: updated._id,
+      orderCode: updated.orderCode,
     });
   }
 
-  return { alreadyPaid: false, order, source };
+  return { alreadyPaid: false, order: updated, source };
 }
 
 module.exports = {
   BANK_CONFIG,
   QR_EXPIRY_MINUTES,
+  getBankConfig,
+  getQrExpiryMinutes,
   getQrExpiryDate,
+  extractOrderCodeFromText,
   buildVietQrUrl,
   buildPaymentQrInfo,
   markOrderPaymentPaid,

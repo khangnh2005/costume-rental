@@ -1,0 +1,14 @@
+{
+  "name": "costume-rental",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "concurrently -n \"BE,FE\" -c \"cyan,magenta\" \"npm --prefix BackEnd start\" \"npm --prefix FrontEnd run dev\"",
+    "dev": "npm start",
+    "install:all": "npm install && npm --prefix BackEnd install && npm --prefix FrontEnd install",
+    "build": "npm --prefix FrontEnd run build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

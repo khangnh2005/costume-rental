@@ -10,6 +10,7 @@ const AuthContext = createContext({
   register: async () => {},
   logout: () => {},
   setUser: () => {},
+  setAuthSession: () => {},
 });
 
 export { apiPost, apiGet, apiPut };
@@ -261,6 +262,28 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const setAuthSession = useCallback((data) => {
+    if (!data || !data.tokenUser) return null;
+
+    const userData = {
+      id: data.id || data._id,
+      fullName: data.fullName,
+      email: data.email,
+      phone: data.phone,
+      address: data.address || '',
+      tokenUser: data.tokenUser,
+    };
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('hk_user', JSON.stringify(userData));
+      localStorage.setItem('hk_token', data.tokenUser);
+    }
+
+    setUser(userData);
+    setToken(data.tokenUser);
+    return userData;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -272,6 +295,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         setUser,
+        setAuthSession,
         updateProfile,
         changePassword,
       }}

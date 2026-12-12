@@ -3,9 +3,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiGet, apiPost } from '@/app/lib/api';
 
 const DEFAULT_BANK = {
-  bankId: 'VCB',
-  bankName: 'Vietcombank (VCB)',
-  accountNo: '1032879660',
+  bankId: 'STB',
+  bankName: 'Sacombank (STB)',
+  accountNo: '0795194615',
   accountName: 'NGUYEN HOANG KHANG',
 };
 
@@ -32,6 +32,34 @@ function formatCountdown(totalSeconds) {
 }
 
 const formatPrice = (val) => new Intl.NumberFormat('vi-VN').format(val || 0);
+
+/**
+ * Cập nhật trạng thái đã thanh toán vào object đơn hàng ở state phía client
+ */
+export function applyPaymentSuccessToOrder(order, data) {
+  if (!order) return order;
+  const nextPayments =
+    Array.isArray(order.payments) && order.payments.length > 0
+      ? order.payments.map((p, idx) =>
+          idx === 0
+            ? {
+                ...p,
+                status: 'PAID',
+                transactionCode:
+                  data?.transactionCode || p.transactionCode || '',
+                paidAt: data?.paidAt || new Date().toISOString(),
+              }
+            : p
+        )
+      : order.payments;
+
+  return {
+    ...order,
+    orderStatus: order.orderStatus === 'PENDING' ? 'CONFIRMED' : order.orderStatus,
+    payments: nextPayments,
+    paymentQr: data?.paymentQr || order.paymentQr,
+  };
+}
 
 export default function BankTransferQrBox({
   order,
@@ -77,7 +105,13 @@ export default function BankTransferQrBox({
   const [refreshing, setRefreshing] = useState(false);
   const [copiedField, setCopiedField] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState(null);
   const notifiedPaidRef = useRef(initialStatus === 'PAID');
+  const onPaymentSuccessRef = useRef(onPaymentSuccess);
+
+  useEffect(() => {
+    onPaymentSuccessRef.current = onPaymentSuccess;
+  }, [onPaymentSuccess]);
 
   const isExpired = paymentStatus === 'PENDING' && secondsLeft <= 0;
 
@@ -124,20 +158,29 @@ export default function BankTransferQrBox({
     return () => clearInterval(timer);
   }, [paymentStatus, qrInfo.expiresAt]);
 
+  const orderId = order?._id;
+
   const checkPaymentStatus = useCallback(
     async ({ manual = false } = {}) => {
-      if (!order?._id || !token) return;
+      if (!orderId || !token) return;
       if (manual) {
         setChecking(true);
         setStatusNotice('');
       }
       try {
-        const res = await apiGet(`/client/orders/${order._id}/payment-status`, {
+        const endpoint = manual
+          ? `/client/orders/${orderId}/payment-status?sync=1`
+          : `/client/orders/${orderId}/payment-status`;
+        const res = await apiGet(endpoint, {
           Authorization: `Bearer ${token}`,
         });
         if (res?.success && res.data) {
           const data = res.data;
+          if (typeof data.autoSyncEnabled === 'boolean') {
+            setAutoSyncEnabled(data.autoSyncEnabled);
+          }
           if (data.paymentStatus === 'PAID') {
+            setStatusNotice('');
             setPaymentStatus('PAID');
             setQrInfo((prev) => ({
               ...prev,
@@ -148,15 +191,25 @@ export default function BankTransferQrBox({
             if (!notifiedPaidRef.current) {
               notifiedPaidRef.current = true;
               window.dispatchEvent(new Event('hk-notifications-updated'));
-              onPaymentSuccess?.(data);
+              onPaymentSuccessRef.current?.(data);
             }
           } else if (manual) {
-            setStatusNotice(
-              'Chưa ghi nhận giao dịch mới. Nếu bạn vừa chuyển khoản, vui lòng đợi vài giây để hệ thống xác nhận.'
-            );
+            if (data.autoSyncEnabled === false) {
+              setStatusNotice(
+                'Hệ thống chưa cấu hình SEPAY_API_TOKEN nên chưa thể tự động đồng bộ từ ngân hàng. Vui lòng liên hệ nhân viên hoặc kiểm tra cấu hình SePay.'
+              );
+            } else if (data.syncError) {
+              setStatusNotice(
+                `Tạm thời chưa đồng bộ được từ ngân hàng (${data.syncError}). Hệ thống sẽ tiếp tục tự động kiểm tra.`
+              );
+            } else {
+              setStatusNotice(
+                'Chưa ghi nhận giao dịch mới từ ngân hàng. Nếu bạn vừa chuyển khoản xong, vui lòng đợi 5–15 giây để hệ thống tự động xác nhận.'
+              );
+            }
           }
         }
-      } catch (err) {
+      } catch {
         if (manual) {
           setStatusNotice('Không thể kiểm tra trạng thái lúc này. Vui lòng thử lại.');
         }
@@ -164,19 +217,25 @@ export default function BankTransferQrBox({
         if (manual) setChecking(false);
       }
     },
-    [order?._id, token, onPaymentSuccess]
+    [orderId, token]
   );
 
-  // Tự động kiểm tra trạng thái thanh toán mỗi 4 giây khi QR còn hiệu lực
+  // Tự động kiểm tra ngay khi mở và lặp lại mỗi 4 giây khi QR còn hiệu lực
   useEffect(() => {
-    if (paymentStatus !== 'PENDING' || isExpired || !order?._id || !token) {
+    if (paymentStatus !== 'PENDING' || isExpired || !orderId || !token) {
       return;
     }
+    const immediateTimer = setTimeout(() => {
+      checkPaymentStatus({ manual: false });
+    }, 0);
     const poll = setInterval(() => {
       checkPaymentStatus({ manual: false });
     }, 4000);
-    return () => clearInterval(poll);
-  }, [paymentStatus, isExpired, order?._id, token, checkPaymentStatus]);
+    return () => {
+      clearTimeout(immediateTimer);
+      clearInterval(poll);
+    };
+  }, [paymentStatus, isExpired, orderId, token, checkPaymentStatus]);
 
   const handleRefreshQr = async () => {
     if (!order?._id || !token) return;
@@ -396,9 +455,28 @@ export default function BankTransferQrBox({
                   fontWeight: 700,
                   fontSize: '12.5px',
                   cursor: refreshing ? 'wait' : 'pointer',
+                  width: '100%',
                 }}
               >
                 {refreshing ? 'Đang tạo...' : '🔄 Tạo lại mã QR mới'}
+              </button>
+              <button
+                type="button"
+                onClick={() => checkPaymentStatus({ manual: true })}
+                disabled={checking}
+                style={{
+                  background: '#ffffff',
+                  color: '#1d4ed8',
+                  border: '1px solid #93c5fd',
+                  borderRadius: '8px',
+                  padding: '6px 10px',
+                  fontWeight: 700,
+                  fontSize: '11.5px',
+                  cursor: checking ? 'wait' : 'pointer',
+                  width: '100%',
+                }}
+              >
+                {checking ? 'Đang kiểm tra...' : 'Tôi đã chuyển khoản, kiểm tra lại'}
               </button>
             </div>
           )}
@@ -503,8 +581,28 @@ export default function BankTransferQrBox({
               >
                 {checking ? 'Đang kiểm tra...' : '🔄 Tôi đã chuyển khoản'}
               </button>
-              <span style={{ fontSize: '11.5px', color: '#475569' }}>
-                Tự động cập nhật khi nhận tiền
+              <span
+                style={{
+                  fontSize: '11.5px',
+                  color: autoSyncEnabled === false ? '#b45309' : '#047857',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontWeight: 600,
+                }}
+              >
+                <span
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    background: autoSyncEnabled === false ? '#f59e0b' : '#10b981',
+                    display: 'inline-block',
+                  }}
+                />
+                {autoSyncEnabled === false
+                  ? 'Chờ xác nhận thủ công (chưa bật SePay API)'
+                  : 'Tự động kiểm tra giao dịch mỗi 4 giây'}
               </span>
             </div>
           )}

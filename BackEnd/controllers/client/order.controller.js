@@ -14,7 +14,12 @@ const {
   getQrExpiryDate,
   buildPaymentQrInfo,
   markOrderPaymentPaid,
+  extractOrderCodeFromText,
 } = require('../../helpers/paymentHelper');
+const {
+  syncSepayTransactions,
+  isSepayApiConfigured,
+} = require('../../helpers/sepayService');
 
 // [POST] /client/orders
 module.exports.createOrder = async (req, res) => {
@@ -382,26 +387,11 @@ function buildOrderLookupQuery(id, userId = null) {
   return query;
 }
 
-function extractOrderCodeFromText(text) {
-  if (!text) return '';
-  const matchWithHyphen = String(text).match(/THUE-\d{8}-\d{4}/i);
-  if (matchWithHyphen) {
-    return matchWithHyphen[0].toUpperCase();
-  }
-  // Một số ngân hàng loại bỏ dấu '-' trong nội dung chuyển khoản
-  const matchNoHyphen = String(text).match(/THUE(\d{8})(\d{4})/i);
-  if (matchNoHyphen) {
-    return `THUE-${matchNoHyphen[1]}-${matchNoHyphen[2]}`;
-  }
-  return '';
-}
-
 // [GET] /client/orders/:id/payment-status
 module.exports.getPaymentStatus = async (req, res) => {
   try {
-    const order = await RentalOrder.findOne(
-      buildOrderLookupQuery(req.params.id, req.user._id)
-    ).lean();
+    const lookupQuery = buildOrderLookupQuery(req.params.id, req.user._id);
+    let order = await RentalOrder.findOne(lookupQuery).lean();
 
     if (!order) {
       return res.status(404).json({
@@ -410,8 +400,32 @@ module.exports.getPaymentStatus = async (req, res) => {
       });
     }
 
+    let primaryPayment = Array.isArray(order.payments) ? order.payments[0] : null;
+    const autoSyncEnabled = isSepayApiConfigured();
+    let syncResult = null;
+
+    // Chủ động đồng bộ giao dịch mới nhất từ SePay nếu đơn đang chờ thanh toán chuyển khoản
+    if (
+      primaryPayment?.method === 'BANKING' &&
+      primaryPayment?.status === 'PENDING' &&
+      order.orderStatus !== 'CANCELLED' &&
+      autoSyncEnabled
+    ) {
+      syncResult = await syncSepayTransactions({
+        force: req.query.sync === '1',
+      });
+      if (syncResult?.processed?.length > 0) {
+        const refreshed = await RentalOrder.findOne(lookupQuery).lean();
+        if (refreshed) {
+          order = refreshed;
+          primaryPayment = Array.isArray(order.payments)
+            ? order.payments[0]
+            : null;
+        }
+      }
+    }
+
     const paymentQr = buildPaymentQrInfo(order);
-    const primaryPayment = Array.isArray(order.payments) ? order.payments[0] : null;
 
     res.status(200).json({
       success: true,
@@ -426,6 +440,8 @@ module.exports.getPaymentStatus = async (req, res) => {
         paidAt: primaryPayment?.status === 'PAID' ? primaryPayment.paidAt : null,
         transactionCode: primaryPayment?.transactionCode || '',
         paymentQr,
+        autoSyncEnabled,
+        syncError: syncResult?.error || null,
       },
     });
   } catch (error) {
@@ -511,12 +527,15 @@ module.exports.paymentWebhook = async (req, res) => {
     const processed = [];
 
     for (const item of rawItems) {
-      if (item.transferType && String(item.transferType).toLowerCase() !== 'in') {
+      if (
+        item.transferType &&
+        !['in', 'credit'].includes(String(item.transferType).trim().toLowerCase())
+      ) {
         continue;
       }
 
       const amount = Number(
-        item.transferAmount ?? item.amount ?? 0
+        item.transferAmount ?? item.amount_in ?? item.amount ?? 0
       );
       const content =
         item.content ||
@@ -525,14 +544,16 @@ module.exports.paymentWebhook = async (req, res) => {
         item.orderCode ||
         '';
       const orderCode =
-        extractOrderCodeFromText(item.orderCode) || extractOrderCodeFromText(content);
+        extractOrderCodeFromText(item.code) ||
+        extractOrderCodeFromText(item.orderCode) ||
+        extractOrderCodeFromText(content);
 
       if (!orderCode || amount <= 0) {
         continue;
       }
 
       const order = await RentalOrder.findOne({ orderCode, deleted: false });
-      if (!order) {
+      if (!order || order.orderStatus === 'CANCELLED') {
         continue;
       }
 
